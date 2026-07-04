@@ -9,7 +9,6 @@ import movimentacoesRoutes from './routes/movimentos';
 import lojasRoutes from './routes/lojas';
 
 const app: Application = express();
-app.use('/api/v1/categorias', categoriasRoutes);
 //=====================
 // MIDDLEWARE
 //=====================
@@ -54,7 +53,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/produtos', produtosRoutes);
 app.use('/api/v1/movimentacoes', movimentacoesRoutes);
 app.use('/api/v1/armazens', lojasRoutes);
-
+app.use('/api/v1/categorias', categoriasRoutes);
 // Health check - Verifica conexão com banco
 app.get('/health', async (req: Request, res: Response) => {
     try {

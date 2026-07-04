@@ -1,17 +1,24 @@
 import { Request, Response, Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { SignOptions } from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import pool from '../config/dataconnection';
 import config from '../config/env';
 import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
-
+const authLimiter = rateLimit({
+    windowMs: 15 * 20 * 1000,
+    max: 15,
+    message: { error: 'Pedido recusado.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+})
 //=====================
 // POST /api/v1/auth/register
 //=====================
 
-router.post('/register', async (req: Request, res: Response): Promise<void> => {
+router.post('/register', authLimiter,async (req: Request, res: Response): Promise<void> => {
     const { nome, email, senha, perfil } = req.body;
 
     if (!nome || !email || !senha || !perfil) {
@@ -69,7 +76,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
 // POST /api/v1/auth/login
 //=====================
 
-router.post('/login', async (req: Request, res: Response): Promise<void> => {
+router.post('/login', authLimiter,async (req: Request, res: Response): Promise<void> => {
     const { email, senha } = req.body;
 
     if (!email || !senha) {
@@ -116,7 +123,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
 
     } catch (error) {
         console.error('Erro no login:', error);
-        res.status(500).json({ error: 'Erro interno do servidor' });
+        res.status(500).json({ error: 'Erro' });
     }
 });
 
@@ -124,7 +131,7 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
 // GET /api/v1/auth/me
 //=====================
 
-router.get('/me', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/me', authLimiter,authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const resultado = await pool.query(
             'SELECT id, nome, email, perfil, criado_em FROM usuarios WHERE id = $1',

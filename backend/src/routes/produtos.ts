@@ -4,47 +4,47 @@ import { authenticate, authorize, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 
-// Todas as rotas de produtos requerem autenticação
 router.use(authenticate);
 
 //=====================
 // GET /api/v1/produtos
-// Lista todos os produtos (com filtros opcionais)
 //=====================
 
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
-    const { categoria, fornecedor, ativo, search } = req.query;
+    const { categoria_id, fornecedor, ativo, search } = req.query;
 
     try {
         let query = `
-            SELECT id, ume, nome, categoria, fornecedor,
-                   preco_compra, preco_venda, estoque_minimo,
-                   estoque_maximo, lead_time_dias, quantidade_atual,
-                   possui_validade, dias_validade, ativo
-            FROM produtos
+            SELECT p.id, p.ume, p.nome, p.categoria_id, p.armazem_id,
+                   c.nome AS categoria_nome,
+                   p.fornecedor, p.preco_compra, p.preco_venda,
+                   p.estoque_minimo, p.estoque_maximo, p.lead_time_dias,
+                   p.quantidade_atual, p.possui_validade, p.dias_validade, p.ativo
+            FROM produtos p
+            LEFT JOIN categorias c ON c.id = p.categoria_id
             WHERE 1=1
         `;
         const params: unknown[] = [];
         let i = 1;
 
-        if (categoria) {
-            query += ` AND categoria = $${i++}`;
-            params.push(categoria);
+        if (categoria_id) {
+            query += ` AND p.categoria_id = $${i++}`;
+            params.push(categoria_id);
         }
         if (fornecedor) {
-            query += ` AND fornecedor = $${i++}`;
+            query += ` AND p.fornecedor = $${i++}`;
             params.push(fornecedor);
         }
         if (ativo !== undefined) {
-            query += ` AND ativo = $${i++}`;
+            query += ` AND p.ativo = $${i++}`;
             params.push(ativo === 'true');
         }
         if (search) {
-            query += ` AND (nome ILIKE $${i} OR ume ILIKE $${i++})`;
+            query += ` AND (p.nome ILIKE $${i} OR p.ume ILIKE $${i++})`;
             params.push(`%${search}%`);
         }
 
-        query += ' ORDER BY nome ASC';
+        query += ' ORDER BY p.nome ASC';
 
         const resultado = await pool.query(query, params);
         res.json(resultado.rows);
@@ -57,7 +57,6 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
 //=====================
 // GET /api/v1/produtos/alertas
-// Produtos com stock abaixo do mínimo ou acima do máximo
 //=====================
 
 router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> => {
@@ -66,7 +65,7 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
             SELECT id, ume, nome, quantidade_atual,
                    estoque_minimo, estoque_maximo,
                    CASE
-                       WHEN quantidade_atual = 0             THEN 'ruptura'
+                       WHEN quantidade_atual = 0              THEN 'ruptura'
                        WHEN quantidade_atual < estoque_minimo THEN 'estoque_baixo'
                        WHEN quantidade_atual > estoque_maximo THEN 'excesso'
                    END AS tipo_alerta
@@ -89,7 +88,6 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
 
 //=====================
 // GET /api/v1/produtos/:id
-// Detalhe de um produto
 //=====================
 
 router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -97,7 +95,10 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 
     try {
         const resultado = await pool.query(
-            'SELECT * FROM produtos WHERE id = $1',
+            `SELECT p.*, c.nome AS categoria_nome
+             FROM produtos p
+             LEFT JOIN categorias c ON c.id = p.categoria_id
+             WHERE p.id = $1`,
             [id]
         );
 
@@ -116,12 +117,11 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 
 //=====================
 // POST /api/v1/produtos
-// Cria novo produto (admin e gestor)
 //=====================
 
 router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Response): Promise<void> => {
     const {
-        ume, nome, categoria, fornecedor,
+        ume, nome, categoria_id, fornecedor,
         preco_compra, preco_venda,
         estoque_minimo, estoque_maximo,
         lead_time_dias, possui_validade, dias_validade
@@ -133,7 +133,6 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
     }
 
     try {
-        // Verifica UME duplicada
         const existente = await pool.query(
             'SELECT id FROM produtos WHERE ume = $1',
             [ume]
@@ -146,14 +145,14 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
 
         const resultado = await pool.query(`
             INSERT INTO produtos (
-                ume, nome, categoria, fornecedor,
+                ume, nome, categoria_id, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo, estoque_maximo,
                 lead_time_dias, possui_validade, dias_validade
             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
             RETURNING *`,
             [
-                ume, nome, categoria, fornecedor,
+                ume, nome, categoria_id ?? null, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo ?? 0, estoque_maximo ?? 0,
                 lead_time_dias ?? 0, possui_validade ?? false,
@@ -171,13 +170,12 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
 
 //=====================
 // PUT /api/v1/produtos/:id
-// Actualiza produto (admin e gestor)
 //=====================
 
 router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
     const {
-        nome, categoria, fornecedor,
+        nome, categoria_id, fornecedor,
         preco_compra, preco_venda,
         estoque_minimo, estoque_maximo,
         lead_time_dias, possui_validade, dias_validade, ativo
@@ -187,7 +185,7 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
         const resultado = await pool.query(`
             UPDATE produtos SET
                 nome            = COALESCE($1, nome),
-                categoria       = COALESCE($2, categoria),
+                categoria_id    = COALESCE($2, categoria_id),
                 fornecedor      = COALESCE($3, fornecedor),
                 preco_compra    = COALESCE($4, preco_compra),
                 preco_venda     = COALESCE($5, preco_venda),
@@ -200,7 +198,7 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
             WHERE id = $12
             RETURNING *`,
             [
-                nome, categoria, fornecedor,
+                nome, categoria_id ?? null, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo, estoque_maximo,
                 lead_time_dias, possui_validade, dias_validade,
@@ -223,7 +221,6 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
 
 //=====================
 // DELETE /api/v1/produtos/:id
-// Desactiva produto — nunca apaga (só admin)
 //=====================
 
 router.delete('/:id', authorize('admin'), async (req: AuthRequest, res: Response): Promise<void> => {
