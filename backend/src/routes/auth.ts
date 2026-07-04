@@ -8,7 +8,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 
 const router = Router();
 const authLimiter = rateLimit({
-    windowMs: 15 * 20 * 1000,
+    windowMs: 15 * 60 * 1000,
     max: 15,
     message: { error: 'Pedido recusado.' },
     standardHeaders: true,
