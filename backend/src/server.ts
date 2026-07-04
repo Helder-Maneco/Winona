@@ -7,12 +7,23 @@ import produtosRoutes from './routes/produtos';
 import categoriasRoutes from './routes/categorias';
 import movimentacoesRoutes from './routes/movimentos';
 import lojasRoutes from './routes/lojas';
+import rateLimit from 'express-rate-limit';
+
+
+const globalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    message: { error: 'Pedido recusado.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
 
 const app: Application = express();
 //=====================
 // MIDDLEWARE
 //=====================
-
+app.use(globalLimiter);
 // CORS - Permite frontend acessar
 app.use(cors({
     origin: config.cors.origin,
