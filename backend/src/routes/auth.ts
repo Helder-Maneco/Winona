@@ -16,7 +16,6 @@ const authLimiter = rateLimit({
 })
 //=====================
 // POST /api/v1/auth/register
-//=====================
 
 router.post('/register', authLimiter,async (req: Request, res: Response): Promise<void> => {
     const { nome, email, senha, perfil } = req.body;
