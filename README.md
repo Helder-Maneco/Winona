@@ -44,7 +44,24 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 *   ⚠️ **Reposição Otimizada:** Calcula o momento exato do pedido cruzando o estoque atual com o *lead time*.
 
 ---
+# **Preview do site**
 
+> **Dasbord**
+![dasbord](imagems/dasbord)
+
+---
+
+> **Aba dos Produtos**
+![produto](imagems/Produto)
+
+---
+
+> **Aba das Movimentacoes**
+![stock](imagems/Stock)
+
+
+> **Mais imagems em breve**
+---
 ## 🛠️ Stack Tecnológica (Fatos e Física)
 
 *   **Core:** `Node.js` + `TypeScript`
