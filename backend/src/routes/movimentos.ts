@@ -52,7 +52,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
     } catch (error) {
         console.error('Erro ao listar movimentações:', error);
-        res.status(500).json({ error: 'Erro interno do servidor' });
+        res.status(500).json({ error: 'Error' });
     }
 });
 
@@ -79,7 +79,7 @@ router.get('/produto/:id', async (req: AuthRequest, res: Response): Promise<void
 
     } catch (error) {
         console.error('Erro ao buscar histórico do produto:', error);
-        res.status(500).json({ error: 'Erro interno do servidor' });
+        res.status(500).json({ error: 'Error' });
     }
 });
 
@@ -92,7 +92,7 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
     const { produto_id, tipo, quantidade_movimentada, custo_unitario, observacao } = req.body;
 
     if (!produto_id || !tipo || !quantidade_movimentada) {
-        res.status(400).json({ error: 'produto_id, tipo e quantidade_movimentada são obrigatórios' });
+        res.status(400).json({ error: 'produto do id, tipo e quantidade movimentada são obrigatórios' });
         return;
     }
 
@@ -177,7 +177,7 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
     } catch (error) {
         await client.query('ROLLBACK');
         console.error('Erro ao registar movimentação:', error);
-        res.status(500).json({ error: 'Erro interno do servidor' });
+        res.status(500).json({ error: 'Error' });
     } finally {
         client.release();
     }
@@ -207,9 +207,76 @@ router.get('/resumo', authorize('admin', 'gestor'), async (req: AuthRequest, res
         res.json(resultado.rows);
 
     } catch (error) {
-        console.error('Erro ao buscar resumo:', error);
-        res.status(500).json({ error: 'Erro interno do servidor' });
+        console.error(error);
+        res.status(500).json({ error: 'Erro' });
     }
 });
+
+//=====================
+// GET /api/v1/movimentacoes/alertas/validade
+// Produtos com validade a expirar nos próximos 60 dias
+//=====================
+
+router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const resultado = await pool.query(`
+            SELECT DISTINCT ON (m.produto_id)
+                p.id, p.nome, p.ume, p.quantidade_atual,
+                m.data_validade,
+                m.data AS data_entrada,
+                (m.data_validade - CURRENT_DATE) AS dias_restantes,
+                CASE
+                    WHEN m.data_validade < CURRENT_DATE              THEN 'vencido'
+                    WHEN m.data_validade <= CURRENT_DATE + INTERVAL '60 days' THEN 'a_vencer'
+                END AS status_validade
+            FROM movimentacoes m
+            JOIN produtos p ON p.id = m.produto_id
+            WHERE m.tipo = 'entrada'
+              AND m.data_validade IS NOT NULL
+              AND m.data_validade <= CURRENT_DATE + INTERVAL '60 days'
+              AND p.ativo = true
+              AND p.quantidade_atual > 0
+            ORDER BY m.produto_id, m.data_validade ASC
+        `);
+
+        res.json(resultado.rows);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro' });
+    }
+});
+
+//=====================
+// GET /api/v1/movimentacoes/alertas/sem-movimentacao
+// Produtos sem movimentação há mais de 35 dias
+//=====================
+
+router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const resultado = await pool.query(`
+            SELECT
+                p.id, p.nome, p.ume, p.quantidade_atual,
+                p.preco_venda,
+                MAX(m.data) AS ultima_movimentacao,
+                (CURRENT_DATE - MAX(m.data)::date) AS dias_parado
+            FROM produtos p
+            LEFT JOIN movimentacoes m ON m.produto_id = p.id
+            WHERE p.ativo = true
+              AND p.quantidade_atual > 0
+            GROUP BY p.id, p.nome, p.ume, p.quantidade_atual, p.preco_venda
+            HAVING MAX(m.data) < NOW() - INTERVAL '35 days'
+                OR MAX(m.data) IS NULL
+            ORDER BY dias_parado DESC NULLS FIRST
+        `);
+
+        res.json(resultado.rows);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro' });
+    }
+});
+
 
 export default router;

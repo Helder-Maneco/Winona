@@ -78,6 +78,12 @@ async function carregarMovimentacoes() {
             hour: '2-digit', minute: '2-digit'
         });
 
+        const validade = m.data_validade
+            ? new Date(m.data_validade).toLocaleDateString('pt-AO', {
+                day: '2-digit', month: '2-digit', year: 'numeric'
+              })
+            : '—';
+
         return `
             <tr>
                 <td>${m.produto_nome}</td>
@@ -87,6 +93,7 @@ async function carregarMovimentacoes() {
                 <td class="mono">${custo}</td>
                 <td>${m.usuario_nome}</td>
                 <td class="mono">${data}</td>
+                <td class="mono">${validade}</td>
                 <td>${m.observacao || '—'}</td>
             </tr>
         `;
@@ -103,9 +110,26 @@ async function carregarProdutosSelect() {
     produtos.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.id;
+        opt.dataset.possuiValidade = p.possui_validade;
         opt.textContent = `${p.nome} (${p.ume}) — stock: ${p.quantidade_atual}`;
         select.appendChild(opt);
     });
+}
+
+// --- Verifica se deve mostrar campo de validade ---
+function verificarCampoValidade() {
+    const tipo = document.getElementById('fTipo').value;
+    const select = document.getElementById('fProduto');
+    const fieldValidade = document.getElementById('fieldDataValidade');
+    const selectedOption = select.options[select.selectedIndex];
+    const possuiValidade = selectedOption?.dataset.possuiValidade === 'true';
+
+    if (tipo === 'entrada' && possuiValidade) {
+        fieldValidade.classList.remove('hidden');
+    } else {
+        fieldValidade.classList.add('hidden');
+        document.getElementById('fDataValidade').value = '';
+    }
 }
 
 // --- Modal ---
@@ -123,6 +147,8 @@ function fecharModal() {
     document.getElementById('fTipoError').textContent = '';
     document.getElementById('fQuantidadeError').textContent = '';
     document.getElementById('hintAjuste').classList.add('hidden');
+    document.getElementById('fieldDataValidade').classList.add('hidden');
+    document.getElementById('fDataValidade').value = '';
 }
 
 document.getElementById('btnNovaMovimentacao').addEventListener('click', abrirModal);
@@ -132,10 +158,11 @@ modalOverlay.addEventListener('click', (e) => {
     if (e.target === modalOverlay) fecharModal();
 });
 
-// Hint de ajuste
+// --- Tipo change ---
 document.getElementById('fTipo').addEventListener('change', (e) => {
-    const hint = document.getElementById('hintAjuste');
+    const hint  = document.getElementById('hintAjuste');
     const label = document.getElementById('labelQuantidade');
+
     if (e.target.value === 'ajuste') {
         hint.classList.remove('hidden');
         label.textContent = 'Quantidade (valor absoluto) *';
@@ -143,22 +170,29 @@ document.getElementById('fTipo').addEventListener('change', (e) => {
         hint.classList.add('hidden');
         label.textContent = 'Quantidade *';
     }
+
+    verificarCampoValidade();
+});
+
+// --- Produto change ---
+document.getElementById('fProduto').addEventListener('change', () => {
+    verificarCampoValidade();
 });
 
 // --- Submit ---
 document.getElementById('movForm').addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    // Limpa erros
     document.getElementById('fProdutoError').textContent = '';
     document.getElementById('fTipoError').textContent = '';
     document.getElementById('fQuantidadeError').textContent = '';
 
-    const produto_id           = document.getElementById('fProduto').value;
-    const tipo                 = document.getElementById('fTipo').value;
+    const produto_id             = document.getElementById('fProduto').value;
+    const tipo                   = document.getElementById('fTipo').value;
     const quantidade_movimentada = parseInt(document.getElementById('fQuantidade').value);
-    const custo_unitario       = parseFloat(document.getElementById('fCusto').value) || null;
-    const observacao           = document.getElementById('fObservacao').value.trim() || null;
+    const custo_unitario         = parseFloat(document.getElementById('fCusto').value) || null;
+    const observacao             = document.getElementById('fObservacao').value.trim() || null;
+    const data_validade          = document.getElementById('fDataValidade').value || null;
 
     // Validação
     let valido = true;
@@ -174,11 +208,19 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
         document.getElementById('fQuantidadeError').textContent = 'Quantidade deve ser maior que zero';
         valido = false;
     }
+
+    // Validade obrigatória para entradas com produto que tem validade
+    const fieldValidade = document.getElementById('fieldDataValidade');
+    if (!fieldValidade.classList.contains('hidden') && !data_validade) {
+        document.getElementById('fQuantidadeError').textContent = 'Data de validade obrigatória para este produto';
+        valido = false;
+    }
+
     if (!valido) return;
 
     const resultado = await apiFetch('/api/v1/movimentacoes', {
         method: 'POST',
-        body: JSON.stringify({ produto_id, tipo, quantidade_movimentada, custo_unitario, observacao })
+        body: JSON.stringify({ produto_id, tipo, quantidade_movimentada, custo_unitario, data_validade, observacao })
     });
 
     if (!resultado) return;

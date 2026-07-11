@@ -1,0 +1,76 @@
+// ==============================
+// WINONA STOCK — SIDEBAR
+// ==============================
+
+const token = localStorage.getItem('token');
+const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
+
+if (!token) window.location.href = '/index.html';
+
+const paginaActual = window.location.pathname.split('/').pop();
+
+const links = [
+    {
+        href: 'dashboard.html',
+        label: 'Dashboard',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`
+    },
+    {
+        href: 'produtos.html',
+        label: 'Produtos',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>`
+    },
+    {
+        href: 'movimentacoes.html',
+        label: 'Movimentações',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>`
+    },
+    {
+        href: 'alertas.html',
+        label: 'Alertas',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
+    }
+];
+
+const sidebar = document.getElementById('sidebar');
+
+sidebar.innerHTML = `
+    <div class="sidebar-logo">
+        <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
+            <rect width="40" height="40" rx="10" fill="#2563EB"/>
+            <path d="M10 28L20 12L30 28H10Z" fill="white" fill-opacity="0.9"/>
+            <rect x="15" y="22" width="10" height="6" fill="#2563EB"/>
+        </svg>
+        <span>Winona Stock</span>
+    </div>
+
+    <nav class="sidebar-nav">
+        ${links.map(l => `
+            <a href="/${l.href}" class="nav-item ${paginaActual === l.href ? 'active' : ''}">
+                ${l.icon}
+                ${l.label}
+            </a>
+        `).join('')}
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar" id="userAvatar">
+                ${(utilizador.nome || 'U')[0].toUpperCase()}
+            </div>
+            <div class="user-details">
+                <span class="user-name">${utilizador.nome || 'Utilizador'}</span>
+                <span class="user-role">${utilizador.perfil || ''}</span>
+            </div>
+        </div>
+        <button class="btn-logout" id="logoutBtn" title="Sair">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+    </div>
+`;
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('utilizador');
+    window.location.href = '/index.html';
+});

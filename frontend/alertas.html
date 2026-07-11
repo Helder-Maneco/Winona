@@ -63,8 +63,8 @@
         </div>
       </header>
 
-      <!-- RESUMO -->
-      <section class="metrics-grid" style="grid-template-columns: repeat(3,1fr); margin-bottom: 24px;">
+      <!-- MÉTRICAS -->
+      <section class="metrics-grid-5" style="margin-bottom:24px">
         <div class="metric-card">
           <div class="metric-icon red">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
@@ -95,20 +95,33 @@
             <span class="metric-sub">Acima do máximo</span>
           </div>
         </div>
+        <div class="metric-card">
+          <div class="metric-icon purple">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">A Vencer</span>
+            <span class="metric-value" id="totalValidade">—</span>
+            <span class="metric-sub">Próximos 60 dias</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon cyan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Sem Movimentação</span>
+            <span class="metric-value" id="totalSemMov">—</span>
+            <span class="metric-sub">Mais de 35 dias</span>
+          </div>
+        </div>
       </section>
 
-      <!-- FILTRO -->
-      <div class="filters-bar" style="margin-bottom: 20px;">
-        <select id="filterTipo" class="filter-select">
-          <option value="">Todos os alertas</option>
-          <option value="ruptura">Rupturas</option>
-          <option value="estoque_baixo">Estoque Baixo</option>
-          <option value="excesso">Excesso</option>
-        </select>
-      </div>
-
-      <!-- TABELA -->
-      <div class="section-card">
+      <!-- ALERTAS DE STOCK -->
+      <div class="section-card" style="margin-bottom:16px">
+        <div class="section-header">
+          <h2>Alertas de Stock</h2>
+        </div>
         <div class="table-wrapper">
           <table class="data-table">
             <thead>
@@ -117,13 +130,58 @@
                 <th>UME</th>
                 <th>Estoque Actual</th>
                 <th>Mínimo</th>
-                <th>Máximo</th>
                 <th>Alerta</th>
                 <th>Acção</th>
               </tr>
             </thead>
-            <tbody id="alertasTableBody">
-              <tr><td colspan="7" class="table-empty">A carregar...</td></tr>
+            <tbody id="stockTableBody">
+              <tr><td colspan="6" class="table-empty">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ALERTAS DE VALIDADE -->
+      <div class="section-card" style="margin-bottom:16px">
+        <div class="section-header">
+          <h2>Validade a Expirar</h2>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>UME</th>
+                <th>Data de Validade</th>
+                <th>Dias Restantes</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="validadeTableBody">
+              <tr><td colspan="5" class="table-empty">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SEM MOVIMENTAÇÃO -->
+      <div class="section-card">
+        <div class="section-header">
+          <h2>Produtos Parados — Considere Promoção</h2>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>UME</th>
+                <th>Estoque Actual</th>
+                <th>Última Movimentação</th>
+                <th>Preço Venda</th>
+              </tr>
+            </thead>
+            <tbody id="semMovTableBody">
+              <tr><td colspan="5" class="table-empty">A carregar...</td></tr>
             </tbody>
           </table>
         </div>

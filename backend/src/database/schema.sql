@@ -55,6 +55,7 @@ CREATE TABLE movimentacoes (
     custo_unitario         DECIMAL(10,2),
     usuario_id             INTEGER REFERENCES usuarios(id),
     data                   TIMESTAMP DEFAULT NOW(),
+    data_validade          DATE,
     observacao             TEXT
 );
 
@@ -89,7 +90,8 @@ CREATE INDEX idx_produtos_armazem        ON produtos(armazem_id);
 CREATE INDEX idx_movimentacoes_produto   ON movimentacoes(produto_id);
 CREATE INDEX idx_movimentacoes_data      ON movimentacoes(data);
 CREATE INDEX idx_usuarios_email          ON usuarios(email);
-
+CREATE INDEX idx_movimentacoes_validade  ON movimentacoes(data_validade)
+    WHERE data_validade IS NOT NULL;
 -- =============================
 -- TRIGGER: atualizado_em auto
 -- =============================

@@ -33,6 +33,10 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg>
           Movimentações
         </a>
+        <a href="/alertas.html" class="nav-item">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Alertas
+        </a>
       </nav>
 
       <div class="sidebar-footer">
@@ -87,11 +91,12 @@
                 <th>Custo Unit.</th>
                 <th>Utilizador</th>
                 <th>Data</th>
+                <th>Validade</th>
                 <th>Observação</th>
               </tr>
             </thead>
             <tbody id="movTableBody">
-              <tr><td colspan="8" class="table-empty">A carregar...</td></tr>
+              <tr><td colspan="9" class="table-empty">A carregar...</td></tr>
             </tbody>
           </table>
         </div>
@@ -114,49 +119,4 @@
               <select id="fProduto" class="filter-select" style="width:100%">
                 <option value="">Seleccione um produto...</option>
               </select>
-              <span class="field-error" id="fProdutoError"></span>
-            </div>
-
-            <div class="field-group">
-              <label>Tipo *</label>
-              <select id="fTipo" class="filter-select" style="width:100%">
-                <option value="">Seleccione o tipo...</option>
-                <option value="entrada">Entrada</option>
-                <option value="saida">Saída</option>
-                <option value="ajuste">Ajuste</option>
-              </select>
-              <span class="field-error" id="fTipoError"></span>
-            </div>
-
-            <div class="field-group">
-              <label id="labelQuantidade">Quantidade *</label>
-              <input type="number" id="fQuantidade" placeholder="0" min="1" />
-              <span class="field-error" id="fQuantidadeError"></span>
-              <span class="field-hint hidden" id="hintAjuste">
-                Para ajuste, introduza o valor absoluto do stock actual.
-              </span>
-            </div>
-
-            <div class="field-group">
-              <label>Custo Unitário (Kz)</label>
-              <input type="number" id="fCusto" placeholder="0.00" min="0" step="0.01" />
-            </div>
-
-            <div class="field-group">
-              <label>Observação</label>
-              <textarea id="fObservacao" rows="3" placeholder="Opcional..." style="width:100%;padding:10px 14px;border:1.5px solid var(--gray-200);border-radius:var(--radius);font-family:var(--font);font-size:14px;resize:vertical"></textarea>
-            </div>
-
-            <div class="modal-actions">
-              <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
-              <button type="submit" class="btn-primary btn-sm" id="btnSalvar">Registar</button>
-            </div>
-
-          </form>
-        </div>
-      </div>
-    </div>
-
-    <script type="module" src="/src/movimentacoes.js"></script>
-  </body>
-</html>
+              <span class="field-error"
