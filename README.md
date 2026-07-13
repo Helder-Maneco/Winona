@@ -59,8 +59,14 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 > **Aba das Movimentacoes**
 ![stock](imagems/Stock.png)
 
+---
 
-> **Mais imagems em breve**
+> **Aba dos Alertas**
+![alertas](imagems/alertas.png)
+
+---
+> **Mais imagens em breve**
+
 ---
 ## 🛠️ Stack Tecnológica (Fatos e Física)
 
