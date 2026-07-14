@@ -10,16 +10,6 @@ const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
 
 if (!token) window.location.href = '/index.html';
 
-// --- Sidebar ---
-document.getElementById('userName').textContent = utilizador.nome || 'Utilizador';
-document.getElementById('userRole').textContent = utilizador.perfil || '';
-document.getElementById('userAvatar').textContent = (utilizador.nome || 'U')[0].toUpperCase();
-
-document.getElementById('logoutBtn').addEventListener('click', () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('utilizador');
-    window.location.href = '/index.html';
-});
 
 // --- Helper fetch ---
 async function apiFetch(path, options = {}) {
