@@ -65,7 +65,7 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 ![alertas](imagems/alertas.png)
 
 ---
-> **Mais imagens em breve**
+> **Imagem da aba inteligencia de Stock em breve**
 
 ---
 ## 🛠️ Stack Tecnológica (Fatos e Física)
