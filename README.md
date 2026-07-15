@@ -47,22 +47,22 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 # **Preview do site**
 
 > **Dasbord**
-![dasbord](imagems/dasbord.png)
+![dasbord](media/dasbord.png)
 
 ---
 
 > **Aba dos Produtos**
-![produto](imagems/Produto.png)
+![produto](media/Produto.png)
 
 ---
 
 > **Aba das Movimentacoes**
-![stock](imagems/Stock.png)
+![stock](media/Stock.png)
 
 ---
 
 > **Aba dos Alertas**
-![alertas](imagems/alertas.png)
+![alertas](media/alertas.png)
 
 ---
 > **Imagem da aba inteligencia de Stock em breve**
