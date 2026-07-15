@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winona Stock — Inteligência de Estoque</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body class="app-page">
+
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main-content">
+
+      <header class="page-header">
+        <div>
+          <h1>Inteligência de Estoque</h1>
+          <p>Análises e previsões para decisões mais inteligentes.</p>
+        </div>
+      </header>
+
+      <!-- MÉTRICAS -->
+      <section class="metrics-grid-5" style="margin-bottom:24px">
+        <div class="metric-card">
+          <div class="metric-icon blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Cobertura Média</span>
+            <span class="metric-value" id="mCobertura">—</span>
+            <span class="metric-sub">dias de stock</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon orange">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Produtos em Risco</span>
+            <span class="metric-value" id="mRisco">—</span>
+            <span class="metric-sub">requerem atenção</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon red">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Ruptura Actual</span>
+            <span class="metric-value" id="mRuptura">—</span>
+            <span class="metric-sub">sem estoque</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Excesso de Stock</span>
+            <span class="metric-value" id="mExcesso">—</span>
+            <span class="metric-sub">capital imobilizado</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon cyan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Giro Médio (mês)</span>
+            <span class="metric-value" id="mGiro">—</span>
+            <span class="metric-sub">unidades/mês</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- GRELHA CENTRAL -->
+      <div class="dash-grid" style="margin-bottom:16px">
+
+        <!-- Análise ABC -->
+        <div class="section-card dash-armazens">
+          <div class="section-header">
+            <h2>Análise ABC de Produtos</h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:24px;padding:16px">
+            <div style="width:180px;height:180px;flex-shrink:0">
+              <canvas id="chartABC"></canvas>
+            </div>
+            <div id="abcLegenda" style="flex:1"></div>
+          </div>
+        </div>
+
+        <!-- Curva de Demanda -->
+        <div class="section-card dash-donut" style="max-width:none">
+          <div class="section-header">
+            <h2>Curva de Demanda (30 dias)</h2>
+          </div>
+          <div style="padding:16px;height:220px">
+            <canvas id="chartDemanda"></canvas>
+          </div>
+        </div>
+
+        <!-- Nível de Serviço -->
+        <div class="section-card dash-linha">
+          <div class="section-header">
+            <h2>Recomendações</h2>
+          </div>
+          <div id="recomendacoesList" style="padding:8px 0">
+            <p class="table-empty">A carregar...</p>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- PRODUTOS EM RISCO -->
+      <div class="section-card" style="margin-bottom:16px">
+        <div class="section-header">
+          <h2>Produtos em Risco de Ruptura</h2>
+          <a href="/alertas.html" class="btn-link">Ver todos →</a>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>UME</th>
+                <th>Estoque Actual</th>
+                <th>Cobertura (dias)</th>
+                <th>Demanda Diária</th>
+                <th>Risco</th>
+              </tr>
+            </thead>
+            <tbody id="riscoTableBody">
+              <tr><td colspan="6" class="table-empty">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SAÚDE POR CATEGORIA -->
+      <div class="section-card">
+        <div class="section-header">
+          <h2>Saúde do Estoque por Categoria</h2>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Categoria</th>
+                <th>Produtos</th>
+                <th>Cobertura Média (dias)</th>
+                <th>Nível de Serviço</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody id="saudeTableBody">
+              <tr><td colspan="5" class="table-empty">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+
+    <script type="module" src="/src/sidebar.js"></script>
+    <script type="module" src="/src/inteligencia.js"></script>
+  </body>
+</html>
