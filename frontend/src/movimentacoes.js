@@ -4,22 +4,14 @@
 
 const API_URL = 'http://localhost:3000';
 
-// --- Auth guard ---
 const token = localStorage.getItem('token');
-const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
-
 if (!token) window.location.href = '/index.html';
 
-// --- Sidebar ---
-document.getElementById('userName').textContent = utilizador.nome || 'Utilizador';
-document.getElementById('userRole').textContent = utilizador.perfil || '';
-document.getElementById('userAvatar').textContent = (utilizador.nome || 'U')[0].toUpperCase();
-
-document.getElementById('logoutBtn').addEventListener('click', () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('utilizador');
-    window.location.href = '/index.html';
-});
+// --- Helpers de erro ---
+const setError = (id, msg) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = msg;
+};
 
 // --- Helper fetch ---
 async function apiFetch(path, options = {}) {
@@ -34,6 +26,7 @@ async function apiFetch(path, options = {}) {
 
     if (res.status === 401) {
         localStorage.removeItem('token');
+        localStorage.removeItem('utilizador');
         window.location.href = '/index.html';
         return null;
     }
@@ -44,7 +37,7 @@ async function apiFetch(path, options = {}) {
 // --- Carrega movimentações ---
 async function carregarMovimentacoes() {
     const tbody = document.getElementById('movTableBody');
-    tbody.innerHTML = `<tr><td colspan="8" class="table-empty">A carregar...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="table-empty">A carregar...</td></tr>`;
 
     const tipo       = document.getElementById('filterTipo').value;
     const dataInicio = document.getElementById('filterDataInicio').value;
@@ -59,7 +52,7 @@ async function carregarMovimentacoes() {
     if (!movs) return;
 
     if (movs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="table-empty">Nenhuma movimentação encontrada.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="table-empty">Nenhuma movimentação encontrada.</td></tr>`;
         return;
     }
 
@@ -143,9 +136,9 @@ function abrirModal() {
 function fecharModal() {
     modalOverlay.classList.add('hidden');
     document.getElementById('movForm').reset();
-    document.getElementById('fProdutoError').textContent = '';
-    document.getElementById('fTipoError').textContent = '';
-    document.getElementById('fQuantidadeError').textContent = '';
+    setError('fProdutoError', '');
+    setError('fTipoError', '');
+    setError('fQuantidadeError', '');
     document.getElementById('hintAjuste').classList.add('hidden');
     document.getElementById('fieldDataValidade').classList.add('hidden');
     document.getElementById('fDataValidade').value = '';
@@ -160,15 +153,12 @@ modalOverlay.addEventListener('click', (e) => {
 
 // --- Tipo change ---
 document.getElementById('fTipo').addEventListener('change', (e) => {
-    const hint  = document.getElementById('hintAjuste');
-    const label = document.getElementById('labelQuantidade');
+    const hint = document.getElementById('hintAjuste');
 
     if (e.target.value === 'ajuste') {
         hint.classList.remove('hidden');
-        label.textContent = 'Quantidade (valor absoluto) *';
     } else {
         hint.classList.add('hidden');
-        label.textContent = 'Quantidade *';
     }
 
     verificarCampoValidade();
@@ -183,9 +173,9 @@ document.getElementById('fProduto').addEventListener('change', () => {
 document.getElementById('movForm').addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    document.getElementById('fProdutoError').textContent = '';
-    document.getElementById('fTipoError').textContent = '';
-    document.getElementById('fQuantidadeError').textContent = '';
+    setError('fProdutoError', '');
+    setError('fTipoError', '');
+    setError('fQuantidadeError', '');
 
     const produto_id             = document.getElementById('fProduto').value;
     const tipo                   = document.getElementById('fTipo').value;
@@ -194,25 +184,24 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
     const observacao             = document.getElementById('fObservacao').value.trim() || null;
     const data_validade          = document.getElementById('fDataValidade').value || null;
 
-    // Validação
     let valido = true;
+
     if (!produto_id) {
-        document.getElementById('fProdutoError').textContent = 'Seleccione um produto';
+        setError('fProdutoError', 'Seleccione um produto');
         valido = false;
     }
     if (!tipo) {
-        document.getElementById('fTipoError').textContent = 'Seleccione o tipo';
+        setError('fTipoError', 'Seleccione o tipo');
         valido = false;
     }
     if (!quantidade_movimentada || quantidade_movimentada <= 0) {
-        document.getElementById('fQuantidadeError').textContent = 'Quantidade deve ser maior que zero';
+        setError('fQuantidadeError', 'Quantidade deve ser maior que zero');
         valido = false;
     }
 
-    // Validade obrigatória para entradas com produto que tem validade
     const fieldValidade = document.getElementById('fieldDataValidade');
     if (!fieldValidade.classList.contains('hidden') && !data_validade) {
-        document.getElementById('fQuantidadeError').textContent = 'Data de validade obrigatória para este produto';
+        setError('fQuantidadeError', 'Data de validade obrigatória para este produto');
         valido = false;
     }
 
@@ -227,8 +216,7 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
 
     if (resultado.error) {
         if (resultado.error === 'Stock insuficiente') {
-            document.getElementById('fQuantidadeError').textContent =
-                `Stock insuficiente — disponível: ${resultado.disponivel}`;
+            setError('fQuantidadeError', `Stock insuficiente — disponível: ${resultado.disponivel}`);
         } else {
             alert(resultado.error);
         }
