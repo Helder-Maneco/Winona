@@ -12,7 +12,6 @@ router.use(authenticate);
 router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
         const [produtos, movimentacoes, alertas] = await Promise.all([
-
             // Produtos activos com valor de stock
             pool.query(`
                 SELECT
@@ -20,7 +19,8 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                     c.nome AS categoria_nome,
                     p.quantidade_atual, p.estoque_minimo,
                     p.estoque_maximo, p.preco_venda, p.preco_compra,
-                    COALESCE(p.quantidade_atual * p.preco_venda, 0) AS valor_stock
+                    COALESCE(p.quantidade_atual * p.preco_venda, 0) AS valor_stock,
+                    COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
                 FROM produtos p
                 LEFT JOIN categorias c ON c.id = p.categoria_id
                 WHERE p.ativo = true
@@ -59,6 +59,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
 
         // --- Valor total do stock ---
         const valorTotal = prods.reduce((acc, p) => acc + Number(p.valor_stock), 0);
+        const custoTotalStock = prods.reduce((acc, p) => acc + Number(p.custo_stock), 0);
 
         // --- Análise ABC ---
         let acumulado = 0;
@@ -77,21 +78,46 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         const classeB = abc.filter(p => p.classe === 'B');
         const classeC = abc.filter(p => p.classe === 'C');
 
-        // --- Demanda diária por produto ---
-        const demandaPorProduto: Record<number, number> = {};
+        // --- Demanda total e diária por produto ---
+        const unidadesVendidas90Dias: Record<number, number> = {};
         movs.filter(m => m.tipo === 'saida').forEach(m => {
-            if (!demandaPorProduto[m.produto_id]) demandaPorProduto[m.produto_id] = 0;
-            demandaPorProduto[m.produto_id] += m.quantidade_movimentada;
+            if (!unidadesVendidas90Dias[m.produto_id]) unidadesVendidas90Dias[m.produto_id] = 0;
+            unidadesVendidas90Dias[m.produto_id] += m.quantidade_movimentada;
         });
 
-        // Demanda diária média (últimos 90 dias)
-        Object.keys(demandaPorProduto).forEach(id => {
-            demandaPorProduto[Number(id)] = demandaPorProduto[Number(id)] / 90;
+        const demandaDiariaPorProduto: Record<number, number> = {};
+        Object.keys(unidadesVendidas90Dias).forEach(id => {
+            demandaDiariaPorProduto[Number(id)] = unidadesVendidas90Dias[Number(id)] / 90;
         });
+
+        // --- Cálculo do GMROI por Produto e Lucro Bruto Total ---
+        let lucroBrutoTotalGeral = 0;
+
+        const produtosComGMROI = prods.map(p => {
+            const qtdVendida = unidadesVendidas90Dias[p.id] || 0;
+            const lucroUnitario = Number(p.preco_venda) - Number(p.preco_compra);
+            const lucroBruto90Dias = qtdVendida * lucroUnitario;
+            
+            lucroBrutoTotalGeral += lucroBruto90Dias;
+
+            const custoStockAtual = Number(p.custo_stock);
+            
+            // Se não há stock, o GMROI é 0 para evitar divisão por zero (ou Infinity)
+            const gmroi = custoStockAtual > 0 ? (lucroBruto90Dias / custoStockAtual) : 0;
+
+            return {
+                ...p,
+                lucro_bruto_90_dias: lucroBruto90Dias.toFixed(2),
+                gmroi: gmroi.toFixed(2)
+            };
+        });
+
+        // GMROI Geral da Loja (Lucro Bruto Total / Custo Total do Stock)
+        const gmroiMedioLoja = custoTotalStock > 0 ? (lucroBrutoTotalGeral / custoTotalStock) : 0;
 
         // --- Cobertura em dias ---
-        const produtosComCobertura = prods.map(p => {
-            const demandaDiaria = demandaPorProduto[p.id] || 0;
+        const produtosComCobertura = produtosComGMROI.map(p => {
+            const demandaDiaria = demandaDiariaPorProduto[p.id] || 0;
             const cobertura = demandaDiaria > 0
                 ? Math.floor(p.quantidade_atual / demandaDiaria)
                 : p.quantidade_atual > 0 ? 999 : 0;
@@ -191,6 +217,19 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             total: baixoGiro.length
         });
 
+        // Nova recomendação baseada em GMROI baixo (Dinheiro preso em stock que não rende)
+        const baixoGMROI = produtosComCobertura.filter(p => 
+            Number(p.gmroi) < 0.5 && Number(p.quantidade_atual) > 0 && (unidadesVendidas90Dias[p.id] || 0) > 0
+        );
+        if (baixoGMROI.length > 0) {
+            recomendacoes.push({
+                tipo: 'baixo_gmroi', cor: 'purple',
+                titulo: 'Baixo retorno (GMROI)',
+                descricao: `${baixoGMROI.length} produto(s) gerando retorno menor que 0.50 Kz por Kwanza investido. Avalie reduzir preço de custo ou queimar stock.`,
+                total: baixoGMROI.length
+            });
+        }
+
         res.json({
             metricas: {
                 cobertura_media: coberturaMedia,
@@ -198,7 +237,8 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 ruptura_prevista: emRuptura.length,
                 excesso_estoque: emExcesso.length,
                 giro_medio: giroMedio,
-                valor_total_stock: valorTotal
+                valor_total_stock: valorTotal,
+                gmroi_medio_loja: gmroiMedioLoja.toFixed(2)
             },
             abc: { A: classeA, B: classeB, C: classeC },
             curva_demanda: ultimos30,
@@ -207,6 +247,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 .filter(p => p.cobertura_dias < 15 && p.cobertura_dias !== 999)
                 .sort((a, b) => a.cobertura_dias - b.cobertura_dias)
                 .slice(0, 10),
+            produtos_detalhe: produtosComCobertura,
             recomendacoes
         });
 
