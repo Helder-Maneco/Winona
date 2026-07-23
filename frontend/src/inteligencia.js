@@ -10,6 +10,12 @@ const token = localStorage.getItem('token');
 
 if (!token) window.location.href = '/index.html';
 
+const PAGE_SIZE = 5;
+
+let produtosDetalhe = [];
+let produtosFiltrados = [];
+let paginaAtual = 1;
+
 async function apiFetch(path) {
     const res = await fetch(`${API_URL}${path}`, {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -34,240 +40,334 @@ async function init() {
     if (!data) return;
 
     renderMetricas(data.metricas);
-    renderABC(data.abc);
-    renderDemanda(data.curva_demanda);
-    renderRecomendacoes(data.recomendacoes);
-    renderRisco(data.produtos_risco);
-    renderSaude(data.saude_categorias);
+    renderIndicadores(data.indicadores);
+    renderMatrizABC(data.distribuicao_abc);
+    renderMatrizXYZ(data.matriz_xyz);
+    renderMatrizCombinada(data.matriz_combinada);
+    renderDistribuicao(data.distribuicao_abc);
+
+    produtosDetalhe = data.produtos_detalhe || [];
+    produtosFiltrados = produtosDetalhe;
+    renderTabela();
+
+    ligarEventosTabela();
 }
 
-// --- Métricas ---
+// --- Métricas topo ---
 function renderMetricas(m) {
-    document.getElementById('mCobertura').textContent = m.cobertura_media ?? '—';
-    document.getElementById('mRisco').textContent     = m.produtos_em_risco ?? '—';
-    document.getElementById('mRuptura').textContent   = m.ruptura_prevista ?? '—';
-    document.getElementById('mExcesso').textContent   = m.excesso_estoque ?? '—';
-    document.getElementById('mGiro').textContent      = m.giro_medio ?? '—';
+    document.getElementById('mValorTotal').textContent = formatKz(m.valor_total_stock);
+    document.getElementById('mGiroEstoque').textContent = `${m.giro_estoque_vezes} vezes`;
+    document.getElementById('mCobertura').textContent = `${m.cobertura_media} dias`;
+    document.getElementById('mMargem').textContent = `${m.margem_media}%`;
+    document.getElementById('mGmroi').textContent = m.gmroi_medio_loja;
+    document.getElementById('mRisco').textContent = m.itens_em_risco;
 }
 
-// --- Análise ABC ---
-function renderABC(abc) {
+// --- Indicadores de desempenho ---
+function renderIndicadores(ind) {
+    document.getElementById('iCapitalParado').textContent = formatKz(ind.capital_parado);
+    document.getElementById('iCapitalParadoSub').textContent = `${ind.itens_obsoletos} produto(s) sem saída em 90 dias`;
+    document.getElementById('iTaxaRuptura').textContent = `${ind.taxa_ruptura}%`;
+    document.getElementById('iAcuracidade').textContent = ind.acuracidade_estoque !== null
+        ? `${ind.acuracidade_estoque}%`
+        : 'Sem inventário';
+    document.getElementById('iObsoletos').textContent = ind.itens_obsoletos;
+}
+
+// --- Matriz ABC ---
+function renderMatrizABC(dist) {
     const ctx = document.getElementById('chartABC');
     if (!ctx) return;
-
-    const totalA = abc.A.length;
-    const totalB = abc.B.length;
-    const totalC = abc.C.length;
-
-    if (totalA + totalB + totalC === 0) {
-        ctx.parentElement.innerHTML = '<p class="table-empty">Sem dados suficientes.</p>';
-        return;
-    }
 
     new Chart(ctx, {
         type: 'doughnut',
         data: {
             labels: ['Classe A', 'Classe B', 'Classe C'],
             datasets: [{
-                data: [totalA, totalB, totalC],
-                backgroundColor: ['#2563EB', '#F97316', '#9CA3AF'],
-                borderWidth: 0,
-                hoverOffset: 4
+                data: [dist.A.itens, dist.B.itens, dist.C.itens],
+                backgroundColor: ['#F97316', '#EAB308', '#22C55E'],
+                borderWidth: 0
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '65%',
+            cutout: '60%',
             plugins: { legend: { display: false } }
         }
     });
 
-    const valorA = abc.A.reduce((acc, p) => acc + Number(p.valor_stock), 0);
-    const valorB = abc.B.reduce((acc, p) => acc + Number(p.valor_stock), 0);
-    const valorC = abc.C.reduce((acc, p) => acc + Number(p.valor_stock), 0);
-
-    document.getElementById('abcLegenda').innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:12px">
-            <div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-                    <span style="width:12px;height:12px;border-radius:3px;background:#2563EB;flex-shrink:0"></span>
-                    <span style="font-size:13px;font-weight:600;color:var(--gray-900)">Classe A</span>
-                    <span class="badge badge-blue" style="margin-left:auto">${totalA} produtos</span>
-                </div>
-                <p style="font-size:12px;color:var(--gray-500);margin-left:20px">Responsáveis por 70% do valor — ${formatKz(valorA)}</p>
-            </div>
-            <div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-                    <span style="width:12px;height:12px;border-radius:3px;background:#F97316;flex-shrink:0"></span>
-                    <span style="font-size:13px;font-weight:600;color:var(--gray-900)">Classe B</span>
-                    <span class="badge badge-orange" style="margin-left:auto">${totalB} produtos</span>
-                </div>
-                <p style="font-size:12px;color:var(--gray-500);margin-left:20px">Responsáveis por 20% do valor — ${formatKz(valorB)}</p>
-            </div>
-            <div>
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-                    <span style="width:12px;height:12px;border-radius:3px;background:#9CA3AF;flex-shrink:0"></span>
-                    <span style="font-size:13px;font-weight:600;color:var(--gray-900)">Classe C</span>
-                    <span class="badge" style="background:var(--gray-100);color:var(--gray-500);margin-left:auto">${totalC} produtos</span>
-                </div>
-                <p style="font-size:12px;color:var(--gray-500);margin-left:20px">Responsáveis por 10% do valor — ${formatKz(valorC)}</p>
-            </div>
-        </div>
+    const total = dist.A.itens + dist.B.itens + dist.C.itens;
+    document.getElementById('tabelaABC').innerHTML = `
+        <table class="matriz-mini-table">
+            <thead><tr><th>Classe</th><th>% Itens</th><th>% Valor</th><th>Itens</th></tr></thead>
+            <tbody>
+                ${['A', 'B', 'C'].map(c => `
+                    <tr>
+                        <td><span class="matriz-legenda-dot" style="background:${corABC(c)}"></span> ${c}</td>
+                        <td>${total > 0 ? (dist[c].itens / total * 100).toFixed(0) : 0}%</td>
+                        <td>${dist[c].percentual.toFixed(1)}%</td>
+                        <td>${dist[c].itens}</td>
+                    </tr>
+                `).join('')}
+                <tr class="total-row"><td>Total</td><td>100%</td><td>100%</td><td>${total}</td></tr>
+            </tbody>
+        </table>
     `;
 }
 
-// --- Curva de Demanda ---
-function renderDemanda(curva) {
-    const ctx = document.getElementById('chartDemanda');
+// --- Matriz XYZ ---
+function renderMatrizXYZ(xyz) {
+    const ctx = document.getElementById('chartXYZ');
     if (!ctx) return;
 
-    const dias    = Object.keys(curva).map(d => {
-        const date = new Date(d);
-        return date.toLocaleDateString('pt-AO', { day: '2-digit', month: '2-digit' });
-    });
-    const entradas = Object.values(curva).map(v => v.entradas);
-    const saidas   = Object.values(curva).map(v => v.saidas);
-
     new Chart(ctx, {
-        type: 'line',
+        type: 'doughnut',
         data: {
-            labels: dias,
-            datasets: [
-                {
-                    label: 'Entradas',
-                    data: entradas,
-                    borderColor: '#2563EB',
-                    backgroundColor: 'rgba(37,99,235,.08)',
-                    borderWidth: 2,
-                    pointRadius: 2,
-                    fill: true,
-                    tension: 0.4
-                },
-                {
-                    label: 'Saídas',
-                    data: saidas,
-                    borderColor: '#22C55E',
-                    backgroundColor: 'rgba(34,197,94,.08)',
-                    borderWidth: 2,
-                    pointRadius: 2,
-                    fill: true,
-                    tension: 0.4
-                }
-            ]
+            labels: ['X', 'Y', 'Z'],
+            datasets: [{
+                data: [xyz.X, xyz.Y, xyz.Z],
+                backgroundColor: ['#2563EB', '#EAB308', '#7C3AED'],
+                borderWidth: 0
+            }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    const total = xyz.X + xyz.Y + xyz.Z;
+    document.getElementById('tabelaXYZ').innerHTML = `
+        <table class="matriz-mini-table">
+            <thead><tr><th>Classe</th><th>% Itens</th><th>Itens</th></tr></thead>
+            <tbody>
+                ${['X', 'Y', 'Z'].map(c => `
+                    <tr>
+                        <td><span class="matriz-legenda-dot" style="background:${corXYZDot(c)}"></span> ${c}</td>
+                        <td>${total > 0 ? (xyz[c] / total * 100).toFixed(0) : 0}%</td>
+                        <td>${xyz[c]}</td>
+                    </tr>
+                `).join('')}
+                <tr class="total-row"><td>Total</td><td>100%</td><td>${total}</td></tr>
+            </tbody>
+        </table>
+    `;
+}
+
+// --- Matriz Combinada ABC x XYZ ---
+function renderMatrizCombinada(comb) {
+    const linhas = [
+        { classe: 'A', titulo: 'Alto Valor', sub: '(A)' },
+        { classe: 'B', titulo: 'Médio Valor', sub: '(B)' },
+        { classe: 'C', titulo: 'Baixo Valor', sub: '(C)' }
+    ];
+    const colunas = [
+        { classe: 'X', titulo: 'X', sub: 'Baixa Variabilidade' },
+        { classe: 'Y', titulo: 'Y', sub: 'Média Variabilidade' },
+        { classe: 'Z', titulo: 'Z', sub: 'Alta Variabilidade' }
+    ];
+
+    document.getElementById('matrizCombinada').innerHTML = `
+        <table class="combinada-table">
+            <thead>
+                <tr>
+                    <th class="linha-label"></th>
+                    ${colunas.map(c => `<th>${c.titulo}<br><span style="font-weight:400">${c.sub}</span></th>`).join('')}
+                </tr>
+            </thead>
+            <tbody>
+                ${linhas.map(l => `
+                    <tr>
+                        <td class="combinada-linha-titulo">${l.titulo}<span class="combinada-linha-sub">${l.sub}</span></td>
+                        ${colunas.map(c => `
+                            <td>
+                                <div class="combinada-cell classe-${c.classe}">
+                                    <span class="valor">${comb[`${l.classe}-${c.classe}`] ?? 0}</span>
+                                    <span class="rotulo">itens</span>
+                                </div>
+                            </td>
+                        `).join('')}
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    `;
+}
+
+// --- Distribuição do valor por classe ABC ---
+function renderDistribuicao(dist) {
+    const ctx = document.getElementById('chartDistribuicao');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['A', 'B', 'C'],
+            datasets: [{
+                data: [dist.A.percentual, dist.B.percentual, dist.C.percentual],
+                backgroundColor: ['#F97316', '#EAB308', '#22C55E'],
+                borderRadius: 4,
+                barThickness: 18
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'top',
-                    labels: { font: { family: 'Geist', size: 11 }, usePointStyle: true, padding: 12 }
-                }
+                legend: { display: false },
+                tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.x.toFixed(1)}%` } }
             },
             scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 10 }
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: '#F3F4F6' },
-                    ticks: { font: { family: 'JetBrains Mono', size: 10 } }
-                }
+                x: { min: 0, max: 100, grid: { color: '#F3F4F6' }, ticks: { callback: (v) => `${v}%`, font: { size: 10 } } },
+                y: { grid: { display: false } }
             }
         }
     });
 }
 
-// --- Recomendações ---
-function renderRecomendacoes(recomendacoes) {
-    const list = document.getElementById('recomendacoesList');
-
-    if (!recomendacoes || recomendacoes.length === 0) {
-        list.innerHTML = '<p class="table-empty">Nenhuma recomendação activa.</p>';
-        return;
-    }
-
-    const cores = {
-        red:    { dot: 'var(--red-500)',    bg: 'var(--red-50)' },
-        orange: { dot: 'var(--orange-500)', bg: '#FFF7ED' },
-        blue:   { dot: 'var(--blue-600)',   bg: 'var(--blue-50)' },
-        green:  { dot: 'var(--green-500)',  bg: '#F0FDF4' }
+// --- Helpers de cor ---
+function corABC(c) {
+    return { A: '#F97316', B: '#EAB308', C: '#22C55E' }[c];
+}
+function corXYZDot(c) {
+    return { X: '#2563EB', Y: '#EAB308', Z: '#7C3AED' }[c];
+}
+function badgeABC(c) {
+    const cores = { A: 'badge-orange', B: '', C: 'badge-green' };
+    return `<span class="badge ${cores[c] || 'badge-gray'}" ${c === 'B' ? 'style="background:#FEFCE8;color:#B45309"' : ''}>${c}</span>`;
+}
+function badgeXYZ(c) {
+    const cores = { X: 'badge-green', Y: '', Z: 'badge-purple' };
+    return `<span class="badge ${cores[c] || 'badge-gray'}" ${c === 'Y' ? 'style="background:#FEFCE8;color:#B45309"' : ''}>${c}</span>`;
+}
+function badgeAcao(acao) {
+    const mapa = {
+        'Manter Estoque': 'badge-green',
+        'Acompanhar': '',
+        'Otimizar': 'badge-blue',
+        'Reduzir Estoque': 'badge-red',
+        'Descontinuar?': 'badge-gray'
     };
-
-    list.innerHTML = recomendacoes.map(r => {
-        const cor = cores[r.cor] || cores.blue;
-        return `
-            <div class="alerta-item">
-                <div class="alerta-dot" style="background:${cor.dot}"></div>
-                <div class="alerta-texto">
-                    <div class="alerta-titulo">${r.titulo}</div>
-                    <div class="alerta-desc">${r.descricao}</div>
-                </div>
-                <span class="badge" style="background:${cor.bg};color:${cor.dot};flex-shrink:0">
-                    ${r.total}
-                </span>
-            </div>
-        `;
-    }).join('');
+    const extra = acao === 'Acompanhar' ? 'style="background:#FEFCE8;color:#B45309"' : '';
+    return `<span class="badge ${mapa[acao] || 'badge-gray'}" ${extra}>${acao}</span>`;
 }
 
-// --- Produtos em Risco ---
-function renderRisco(produtos) {
-    const tbody = document.getElementById('riscoTableBody');
+// --- Tabela detalhada (busca + filtros + paginação + export) ---
+function renderTabela() {
+    const tbody = document.getElementById('detalheTableBody');
+    const total = produtosFiltrados.length;
+    const totalPaginas = Math.max(Math.ceil(total / PAGE_SIZE), 1);
+    if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
 
-    if (!produtos || produtos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="table-empty">Nenhum produto em risco imediato.</td></tr>`;
+    if (total === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="table-empty">Nenhum produto encontrado.</td></tr>`;
+        renderPaginacao(0, 0, 0);
         return;
     }
 
-    tbody.innerHTML = produtos.map(p => {
-        const riscoBadge = p.cobertura_dias === 0
-            ? '<span class="badge badge-red">Crítico</span>'
-            : p.cobertura_dias <= 7
-            ? '<span class="badge badge-red">Alto risco</span>'
-            : '<span class="badge badge-orange">Médio risco</span>';
+    const inicio = (paginaAtual - 1) * PAGE_SIZE;
+    const pagina = produtosFiltrados.slice(inicio, inicio + PAGE_SIZE);
 
-        return `
-            <tr>
-                <td>${p.nome}</td>
-                <td class="mono">${p.ume}</td>
-                <td class="mono">${p.quantidade_atual}</td>
-                <td class="mono">${p.cobertura_dias} dias</td>
-                <td class="mono">${p.demanda_diaria} un/dia</td>
-                <td>${riscoBadge}</td>
-            </tr>
-        `;
-    }).join('');
+    tbody.innerHTML = pagina.map(p => `
+        <tr>
+            <td>${p.nome}<br><span style="color:var(--gray-400);font-size:11px">Ref ${p.ume}</span></td>
+            <td>${badgeABC(p.classe_abc)}</td>
+            <td>${badgeXYZ(p.classe_xyz)}</td>
+            <td class="mono">${formatKz(p.valor_stock)}</td>
+            <td class="mono">${formatKz(p.cmv)}</td>
+            <td class="mono">${p.giro_item}</td>
+            <td class="mono">${p.cobertura_dias === 999 ? '—' : p.cobertura_dias}</td>
+            <td class="mono">${p.margem_pct}%</td>
+            <td>${badgeAcao(p.acao_recomendada)}</td>
+        </tr>
+    `).join('');
+
+    renderPaginacao(inicio + 1, Math.min(inicio + PAGE_SIZE, total), total);
 }
 
-// --- Saúde por Categoria ---
-function renderSaude(categorias) {
-    const tbody = document.getElementById('saudeTableBody');
+function renderPaginacao(de, ate, total) {
+    const totalPaginas = Math.max(Math.ceil(total / PAGE_SIZE), 1);
+    const el = document.getElementById('paginacao');
 
-    if (!categorias || categorias.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">Sem categorias para analisar.</td></tr>`;
-        return;
+    let botoes = '';
+    const maxBotoes = 5;
+    let paginas = [];
+
+    if (totalPaginas <= maxBotoes + 1) {
+        paginas = Array.from({ length: totalPaginas }, (_, i) => i + 1);
+    } else {
+        paginas = [1, 2, 3, '...', totalPaginas];
     }
 
-    tbody.innerHTML = categorias.map(c => {
-        const situacaoBadge =
-            c.situacao === 'Excelente' ? '<span class="badge badge-green">Excelente</span>' :
-            c.situacao === 'Bom'       ? '<span class="badge" style="background:#EFF6FF;color:#2563EB">Bom</span>' :
-            c.situacao === 'Atenção'   ? '<span class="badge badge-orange">Atenção</span>' :
-                                         '<span class="badge badge-red">Crítico</span>';
+    botoes = paginas.map(p => p === '...'
+        ? `<span style="padding:0 4px;color:var(--gray-400)">...</span>`
+        : `<button class="page-btn ${p === paginaAtual ? 'active' : ''}" data-page="${p}">${p}</button>`
+    ).join('');
 
-        return `
-            <tr>
-                <td>${c.nome}</td>
-                <td class="mono">${c.produtos}</td>
-                <td class="mono">${c.cobertura_media}</td>
-                <td class="mono">${c.nivel_servico}%</td>
-                <td>${situacaoBadge}</td>
-            </tr>
-        `;
-    }).join('');
+    el.innerHTML = `
+        <span class="pagination-info">${total > 0 ? `Mostrando ${de} a ${ate} de ${total} itens` : 'Sem itens'}</span>
+        <button class="page-btn" id="pagPrev" ${paginaAtual <= 1 ? 'disabled' : ''}>‹</button>
+        ${botoes}
+        <button class="page-btn" id="pagNext" ${paginaAtual >= totalPaginas ? 'disabled' : ''}>›</button>
+    `;
+
+    el.querySelectorAll('[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => { paginaAtual = Number(btn.dataset.page); renderTabela(); });
+    });
+    document.getElementById('pagPrev')?.addEventListener('click', () => { paginaAtual--; renderTabela(); });
+    document.getElementById('pagNext')?.addEventListener('click', () => { paginaAtual++; renderTabela(); });
+}
+
+function aplicarFiltros() {
+    const busca = document.getElementById('buscaProduto').value.trim().toLowerCase();
+    const abc = document.getElementById('filtroABC').value;
+    const xyz = document.getElementById('filtroXYZ').value;
+
+    produtosFiltrados = produtosDetalhe.filter(p => {
+        const bateBusca = !busca || p.nome.toLowerCase().includes(busca) || p.ume.toLowerCase().includes(busca);
+        const bateABC = !abc || p.classe_abc === abc;
+        const bateXYZ = !xyz || p.classe_xyz === xyz;
+        return bateBusca && bateABC && bateXYZ;
+    });
+
+    paginaAtual = 1;
+    renderTabela();
+}
+
+function exportarCSV() {
+    const cabecalho = ['Produto', 'Ref', 'Classe ABC', 'Classe XYZ', 'Valor (Kz)', 'CMV (Kz)', 'Giro', 'Cobertura (dias)', 'Margem %', 'Ação Recomendada'];
+    const linhas = produtosFiltrados.map(p => [
+        p.nome, p.ume, p.classe_abc, p.classe_xyz, p.valor_stock, p.cmv,
+        p.giro_item, p.cobertura_dias === 999 ? '' : p.cobertura_dias, p.margem_pct, p.acao_recomendada
+    ]);
+
+    const csv = [cabecalho, ...linhas]
+        .map(linha => linha.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'))
+        .join('\n');
+
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analise-detalhada-estoque-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function ligarEventosTabela() {
+    document.getElementById('buscaProduto').addEventListener('input', aplicarFiltros);
+    document.getElementById('filtroABC').addEventListener('change', aplicarFiltros);
+    document.getElementById('filtroXYZ').addEventListener('change', aplicarFiltros);
+    document.getElementById('btnExportar').addEventListener('click', exportarCSV);
+    document.getElementById('btnFiltros').addEventListener('click', () => {
+        const painel = document.getElementById('painelFiltros');
+        const aberto = painel.style.display === 'flex';
+        painel.style.display = aberto ? 'none' : 'flex';
+    });
 }
 
 // --- Inicia ---
