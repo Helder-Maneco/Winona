@@ -229,7 +229,29 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
 
 // --- Filtros ---
 document.getElementById('btnFiltrar').addEventListener('click', carregarMovimentacoes);
-document.getElementById('btnLimpar').addEventListener('click', () => {
+
+document.getElementById('btnLimpar').addEventListener('click', async () => {
+    const confirmacao = prompt(
+        'Isto vai APAGAR PERMANENTEMENTE todo o histórico de movimentações da base de dados.\n' +
+        'Esta ação não pode ser desfeita e o stock actual dos produtos NÃO é alterado — só perdes o histórico.\n\n' +
+        'Para confirmar, escreve APAGAR (em maiúsculas) e clica OK:'
+    );
+
+    if (confirmacao !== 'APAGAR') {
+        if (confirmacao !== null) alert('Confirmação incorrecta. Nada foi apagado.');
+        return;
+    }
+
+    const resultado = await apiFetch('/api/v1/movimentacoes/todas', { method: 'DELETE' });
+    if (!resultado) return;
+
+    if (resultado.error) {
+        alert(resultado.error);
+        return;
+    }
+
+    alert(`Histórico apagado (${resultado.total_apagado} movimentações removidas).`);
+
     document.getElementById('filterTipo').value = '';
     document.getElementById('filterDataInicio').value = '';
     document.getElementById('filterDataFim').value = '';

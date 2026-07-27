@@ -278,5 +278,22 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
     }
 });
 
+//=====================
+// DELETE /api/v1/movimentacoes/todas
+// Apaga todo o histórico de movimentações (irreversível). Apenas admin.
+//=====================
+
+router.delete('/todas', authorize('admin'), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const resultado = await pool.query('DELETE FROM movimentacoes');
+        res.json({
+            mensagem: 'Histórico de movimentações apagado.',
+            total_apagado: resultado.rowCount
+        });
+    } catch (error) {
+        console.error('Erro ao apagar movimentações:', error);
+        res.status(500).json({ error: 'Erro interno do servidor' });
+    }
+});
 
 export default router;

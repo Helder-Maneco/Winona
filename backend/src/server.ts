@@ -18,17 +18,18 @@ const globalLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-
 const app: Application = express();
 //=====================
 // MIDDLEWARE
 //=====================
-app.use(globalLimiter);
-// CORS - Permite frontend acessar
+
+// CORS - Permite frontend acessar (tem de vir antes do rate limiter,
+// para que respostas bloqueadas pelo limiter também incluam os headers CORS)
 app.use(cors({
     origin: config.cors.origin,
     credentials: true
 }));
+app.use(globalLimiter);
 
 // Body Parser - Lê JSON das requisições
 app.use(express.json());
@@ -114,9 +115,9 @@ const PORT = config.server.port;
 
 app.listen(PORT, () => {
     console.log('\n═══════════════════════════════════');
-    console.log(`🚀 Servidor: http://localhost:${PORT}`);
-    console.log(`📍 Ambiente: ${config.server.env}`);
-    console.log(`🗄️  Banco: winona (PostgreSQL)`);
+    console.log(` Servidor: http://localhost:${PORT}`);
+    console.log(` Ambiente: ${config.server.env}`);
+    console.log(`  Banco: winona (PostgreSQL)`);
     console.log('═══════════════════════════════════\n');
 });
 

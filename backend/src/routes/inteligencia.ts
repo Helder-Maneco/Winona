@@ -358,4 +358,3 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
 });
 
 export default router;
-
