@@ -227,20 +227,41 @@ router.delete('/:id', authorize('admin'), async (req: AuthRequest, res: Response
     const { id } = req.params;
 
     try {
-        const resultado = await pool.query(
-            'UPDATE produtos SET ativo = false WHERE id = $1 RETURNING id, nome',
-            [id]
-        );
+        const produto = await pool.query('SELECT id, nome, ativo FROM produtos WHERE id = $1', [id]);
 
-        if (resultado.rows.length === 0) {
+        if (produto.rows.length === 0) {
             res.status(404).json({ error: 'Produto não encontrado' });
             return;
         }
 
-        res.json({ message: 'Produto desactivado', produto: resultado.rows[0] });
+        // Produto ainda activo -> soft-delete (só desactiva, preserva tudo)
+        if (produto.rows[0].ativo) {
+            const resultado = await pool.query(
+                'UPDATE produtos SET ativo = false WHERE id = $1 RETURNING id, nome',
+                [id]
+            );
+            res.json({ message: 'Produto desactivado', produto: resultado.rows[0] });
+            return;
+        }
+
+        // Produto já inactivo -> só apaga de vez se não tiver nenhum histórico associado
+        const [movs, itensInv] = await Promise.all([
+            pool.query('SELECT 1 FROM movimentacoes WHERE produto_id = $1 LIMIT 1', [id]),
+            pool.query('SELECT 1 FROM itens_inventario WHERE produto_id = $1 LIMIT 1', [id])
+        ]);
+
+        if (movs.rows.length > 0 || itensInv.rows.length > 0) {
+            res.status(409).json({
+                error: 'Este produto tem histórico de movimentações ou inventário associado e não pode ser apagado em definitivo — permanece inactivo.'
+            });
+            return;
+        }
+
+        await pool.query('DELETE FROM produtos WHERE id = $1', [id]);
+        res.json({ message: 'Produto apagado em definitivo', produto: produto.rows[0] });
 
     } catch (error) {
-        console.error('Erro ao desactivar produto:', error);
+        console.error('Erro ao apagar/desactivar produto:', error);
         res.status(500).json({ error: 'Erro interno do servidor' });
     }
 });

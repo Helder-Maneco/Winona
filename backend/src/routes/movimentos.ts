@@ -12,7 +12,7 @@ router.use(authenticate);
 //=====================
 
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
-    const { produto_id, tipo, data_inicio, data_fim } = req.query;
+    const { produto_id, tipo, data } = req.query;
 
     try {
         let query = `
@@ -36,13 +36,9 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
             query += ` AND m.tipo = $${i++}`;
             params.push(tipo);
         }
-        if (data_inicio) {
-            query += ` AND m.data >= $${i++}`;
-            params.push(data_inicio);
-        }
-        if (data_fim) {
-            query += ` AND m.data <= $${i++}`;
-            params.push(data_fim);
+        if (data) {
+            query += ` AND m.data::date = $${i++}::date`;
+            params.push(data);
         }
 
         query += ' ORDER BY m.data DESC LIMIT 500';
@@ -249,7 +245,7 @@ router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promis
 
 //=====================
 // GET /api/v1/movimentacoes/alertas/sem-movimentacao
-// Produtos sem movimentação há mais de 35 dias
+// Produtos sem movimentação há mais de 90 dias
 //=====================
 
 router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response): Promise<void> => {
@@ -265,7 +261,7 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
             WHERE p.ativo = true
               AND p.quantidade_atual > 0
             GROUP BY p.id, p.nome, p.ume, p.quantidade_atual, p.preco_venda
-            HAVING MAX(m.data) < NOW() - INTERVAL '35 days'
+            HAVING MAX(m.data) < NOW() - INTERVAL '90 days'
                 OR MAX(m.data) IS NULL
             ORDER BY dias_parado DESC NULLS FIRST
         `);
@@ -278,9 +274,10 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
     }
 });
 
+
 //=====================
 // DELETE /api/v1/movimentacoes/todas
-// Apaga todo o histórico de movimentações (irreversível). Apenas admin.
+// Apaga TODO o histórico de movimentações (irreversível). Apenas admin.
 //=====================
 
 router.delete('/todas', authorize('admin'), async (req: AuthRequest, res: Response): Promise<void> => {

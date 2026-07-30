@@ -39,14 +39,12 @@ async function carregarMovimentacoes() {
     const tbody = document.getElementById('movTableBody');
     tbody.innerHTML = `<tr><td colspan="9" class="table-empty">A carregar...</td></tr>`;
 
-    const tipo       = document.getElementById('filterTipo').value;
-    const dataInicio = document.getElementById('filterDataInicio').value;
-    const dataFim    = document.getElementById('filterDataFim').value;
+    const tipo = document.getElementById('filterTipo').value;
+    const data = document.getElementById('filterData').value;
 
     let query = '?';
-    if (tipo)       query += `tipo=${tipo}&`;
-    if (dataInicio) query += `data_inicio=${dataInicio}&`;
-    if (dataFim)    query += `data_fim=${dataFim}&`;
+    if (tipo) query += `tipo=${tipo}&`;
+    if (data) query += `data=${data}&`;
 
     const movs = await apiFetch(`/api/v1/movimentacoes${query}`);
     if (!movs) return;
@@ -227,8 +225,9 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
     carregarMovimentacoes();
 });
 
-// --- Filtros ---
-document.getElementById('btnFiltrar').addEventListener('click', carregarMovimentacoes);
+// --- Filtros: aplicam automaticamente ao mudar ---
+document.getElementById('filterTipo').addEventListener('change', carregarMovimentacoes);
+document.getElementById('filterData').addEventListener('change', carregarMovimentacoes);
 
 document.getElementById('btnLimpar').addEventListener('click', async () => {
     const confirmacao = prompt(
@@ -253,8 +252,7 @@ document.getElementById('btnLimpar').addEventListener('click', async () => {
     alert(`Histórico apagado (${resultado.total_apagado} movimentações removidas).`);
 
     document.getElementById('filterTipo').value = '';
-    document.getElementById('filterDataInicio').value = '';
-    document.getElementById('filterDataFim').value = '';
+    document.getElementById('filterData').value = '';
     carregarMovimentacoes();
 });
 
