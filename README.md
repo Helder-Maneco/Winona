@@ -57,7 +57,7 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 ---
 
 > **Aba das Movimentacoes**
-![stock](media/Stock.png)
+![stock](media/stock.png)
 
 ---
 
