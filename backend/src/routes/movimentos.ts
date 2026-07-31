@@ -17,7 +17,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         let query = `
             SELECT m.id, m.tipo, m.quantidade_movimentada,
-                   m.custo_unitario, m.data, m.observacao,
+                   m.custo_unitario, m.data, m.data_validade, m.observacao,
                    p.nome AS produto_nome, p.ume,
                    u.nome AS usuario_nome
             FROM movimentacoes m
@@ -85,7 +85,7 @@ router.get('/produto/:id', async (req: AuthRequest, res: Response): Promise<void
 //=====================
 
 router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthRequest, res: Response): Promise<void> => {
-    const { produto_id, tipo, quantidade_movimentada, custo_unitario, observacao } = req.body;
+    const { produto_id, tipo, quantidade_movimentada, custo_unitario, data_validade, observacao } = req.body;
 
     if (!produto_id || !tipo || !quantidade_movimentada) {
         res.status(400).json({ error: 'produto do id, tipo e quantidade movimentada são obrigatórios' });
@@ -150,10 +150,10 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
 
         // Regista a movimentação
         const movRes = await client.query(`
-            INSERT INTO movimentacoes (produto_id, tipo, quantidade_movimentada, custo_unitario, usuario_id, observacao)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO movimentacoes (produto_id, tipo, quantidade_movimentada, custo_unitario, data_validade, usuario_id, observacao)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING *`,
-            [produto_id, tipo, quantidade_movimentada, custo_unitario ?? null, req.user!.id, observacao ?? null]
+            [produto_id, tipo, quantidade_movimentada, custo_unitario ?? null, data_validade ?? null, req.user!.id, observacao ?? null]
         );
 
         // Actualiza stock do produto

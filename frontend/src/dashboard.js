@@ -71,8 +71,8 @@ function renderMetricas(produtos, alertas, resumo, armazens) {
     }, 0);
     document.getElementById('mEstoqueTotal').textContent = formatKz(estoqueTotal);
 
-    // Total de itens
-    const totalItens = produtos.reduce((acc, p) => acc + p.quantidade_atual, 0);
+    // Total de itens (produtos distintos com stock disponível, não a soma de unidades)
+    const totalItens = produtos.filter(p => p.quantidade_atual > 0).length;
     document.getElementById('mItens').textContent = totalItens.toLocaleString('pt-AO');
 
     // Rupturas
@@ -150,7 +150,7 @@ function renderDonut(alertas) {
     // Agrupa rupturas por tipo de alerta
     const ruptura     = alertas.filter(a => a.tipo_alerta === 'ruptura').length;
     const baixo       = alertas.filter(a => a.tipo_alerta === 'estoque_baixo').length;
-    const excesso     = alertas.filter(a => a.tipo_alerta === 'excesso').length;
+    const excesso     = alertas.filter(a => a.tipo_alerta === 'capital_imobilizado' || a.tipo_alerta === 'excesso_critico').length;
 
     if (ruptura + baixo + excesso === 0) {
         ctx.parentElement.innerHTML = '<p class="table-empty">Sem alertas activos.</p>';

@@ -53,7 +53,7 @@ async function carregarAlertas() {
     
     if (totalRupturasEl) totalRupturasEl.textContent = stock?.filter(a => a.tipo_alerta === 'ruptura').length || 0;
     if (totalBaixoEl) totalBaixoEl.textContent = stock?.filter(a => a.tipo_alerta === 'estoque_baixo').length || 0;
-    if (totalExcessoEl) totalExcessoEl.textContent = stock?.filter(a => a.tipo_alerta === 'excesso').length || 0;
+    if (totalExcessoEl) totalExcessoEl.textContent = stock?.filter(a => a.tipo_alerta === 'capital_imobilizado' || a.tipo_alerta === 'excesso_critico').length || 0;
 
     // Métricas de validade e movimentação
     const totalValidadeEl = document.getElementById('totalValidade');
@@ -92,7 +92,9 @@ function renderSecaoStock(alertas) {
             ? '<span class="badge badge-red">Ruptura</span>'
             : a.tipo_alerta === 'estoque_baixo'
             ? '<span class="badge badge-orange">Stock Baixo</span>'
-            : '<span class="badge badge-green">Excesso</span>';
+            : a.tipo_alerta === 'excesso_critico'
+            ? '<span class="badge badge-red">Excesso Crítico</span>'
+            : '<span class="badge badge-orange">Capital Imobilizado</span>';
 
         return `
             <tr>

@@ -30,7 +30,8 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                     p.id, p.ume, p.nome, p.categoria_id,
                     c.nome AS categoria_nome,
                     p.quantidade_atual, p.estoque_minimo,
-                    p.estoque_maximo, p.preco_venda, p.preco_compra,
+                    p.estoque_maximo, p.lead_time_dias,
+                    p.preco_venda, p.preco_compra,
                     COALESCE(p.quantidade_atual * p.preco_venda, 0) AS valor_stock,
                     COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
                 FROM produtos p
@@ -201,10 +202,36 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             return { ...p, demanda_diaria: demandaDiaria.toFixed(2), cobertura_dias: cobertura };
         });
 
-        const coberturaMedia = produtosComCobertura.length > 0
-            ? Math.round(produtosComCobertura.reduce((acc, p) =>
+        // --- Classificação de excesso de estoque (2 níveis) ---
+        // estoque_maximo = "Estoque de Segurança" | estoque_minimo = "Estoque Cíclico" (nomenclatura definida pelo cliente)
+        // Capital Imobilizado: Cobertura > 2,5 × (Lead Time + Estoque de Segurança)
+        // Excesso Crítico:     Cobertura > 4   × (Lead Time + Estoque de Segurança)
+        function classificarExcesso(p: typeof produtosComCobertura[number]): string | null {
+            if (p.cobertura_dias === 999 || p.cobertura_dias === 0) return null;
+
+            const leadTime = Number(p.lead_time_dias) || 0;
+            const estoqueSeguranca = Number(p.estoque_maximo) || 0;
+            const base = leadTime + estoqueSeguranca;
+
+            if (base <= 0) return null;
+
+            if (p.cobertura_dias > 4 * base) return 'excesso_critico';
+            if (p.cobertura_dias > 2.5 * base) return 'capital_imobilizado';
+            return null;
+        }
+
+        const produtosComExcesso = produtosComCobertura.map(p => ({
+            ...p,
+            situacao_excesso: classificarExcesso(p)
+        }));
+
+        const capitalImobilizadoLista = produtosComExcesso.filter(p => p.situacao_excesso === 'capital_imobilizado');
+        const excessoCriticoLista     = produtosComExcesso.filter(p => p.situacao_excesso === 'excesso_critico');
+
+        const coberturaMedia = produtosComExcesso.length > 0
+            ? Math.round(produtosComExcesso.reduce((acc, p) =>
                 acc + (p.cobertura_dias === 999 ? 0 : p.cobertura_dias), 0
-              ) / Math.max(produtosComCobertura.filter(p => p.cobertura_dias !== 999).length, 1))
+              ) / Math.max(produtosComExcesso.filter(p => p.cobertura_dias !== 999).length, 1))
             : 0;
 
         // --- Giro de estoque, margem média (indicadores gerais) ---
@@ -238,7 +265,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             nivel_servico: number; em_ruptura: number;
         }> = {};
 
-        produtosComCobertura.forEach(p => {
+        produtosComExcesso.forEach(p => {
             const cat = p.categoria_nome || 'Sem categoria';
             if (!saudePorCategoria[cat]) {
                 saudePorCategoria[cat] = { nome: cat, produtos: 0, cobertura: [], nivel_servico: 0, em_ruptura: 0 };
@@ -266,7 +293,6 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         // --- Indicadores de desempenho ---
         const emRuptura  = alrts.filter(a => a.tipo_alerta === 'ruptura');
         const emBaixo    = alrts.filter(a => a.tipo_alerta === 'estoque_baixo');
-        const emExcesso  = alrts.filter(a => a.tipo_alerta === 'excesso');
 
         const itensObsoletosLista = prods.filter(p =>
             Number(p.quantidade_atual) > 0 && !(unidadesVendidas90Dias[p.id] > 0)
@@ -285,14 +311,21 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             total: emRuptura.length
         });
 
-        if (emExcesso.length > 0) recomendacoes.push({
-            tipo: 'excesso', cor: 'orange',
-            titulo: 'Excesso de estoque',
-            descricao: `${emExcesso.length} produto(s) acima do máximo. Considere promoções.`,
-            total: emExcesso.length
+        if (capitalImobilizadoLista.length > 0) recomendacoes.push({
+            tipo: 'capital_imobilizado', cor: 'orange',
+            titulo: 'Capital imobilizado',
+            descricao: `${capitalImobilizadoLista.length} produto(s) com cobertura acima de 2,5x (Lead Time + Estoque de Segurança). Capital parado em excesso.`,
+            total: capitalImobilizadoLista.length
         });
 
-        const baixoGiro = produtosComCobertura.filter(p =>
+        if (excessoCriticoLista.length > 0) recomendacoes.push({
+            tipo: 'excesso_critico', cor: 'red',
+            titulo: 'Excesso crítico de estoque',
+            descricao: `${excessoCriticoLista.length} produto(s) com cobertura acima de 4x (Lead Time + Estoque de Segurança). Considere promoções ou devolução ao fornecedor.`,
+            total: excessoCriticoLista.length
+        });
+
+        const baixoGiro = produtosComExcesso.filter(p =>
             p.cobertura_dias !== 999 && p.cobertura_dias > 60 && p.quantidade_atual > 0
         );
         if (baixoGiro.length > 0) recomendacoes.push({
@@ -302,7 +335,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             total: baixoGiro.length
         });
 
-        const baixoGMROI = produtosComCobertura.filter(p =>
+        const baixoGMROI = produtosComExcesso.filter(p =>
             Number(p.gmroi) < 0.5 && Number(p.quantidade_atual) > 0 && (unidadesVendidas90Dias[p.id] || 0) > 0
         );
         if (baixoGMROI.length > 0) {
@@ -324,14 +357,16 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 itens_em_risco: emRuptura.length + emBaixo.length,
                 produtos_em_risco: emBaixo.length,
                 ruptura_prevista: emRuptura.length,
-                excesso_estoque: emExcesso.length,
+                excesso_estoque: capitalImobilizadoLista.length + excessoCriticoLista.length,
                 giro_medio: giroMedio
             },
             indicadores: {
                 capital_parado: capitalParado,
                 taxa_ruptura: taxaRuptura.toFixed(1),
                 acuracidade_estoque: acuracidadeEstoque !== null ? Number(acuracidadeEstoque).toFixed(1) : null,
-                itens_obsoletos: itensObsoletosLista.length
+                itens_obsoletos: itensObsoletosLista.length,
+                capital_imobilizado: capitalImobilizadoLista.length,
+                excesso_critico: excessoCriticoLista.length
             },
             abc: { A: classeA, B: classeB, C: classeC },
             distribuicao_abc: {
@@ -343,11 +378,11 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             matriz_combinada: matrizCombinada,
             curva_demanda: ultimos30,
             saude_categorias: saudeArray,
-            produtos_risco: produtosComCobertura
+            produtos_risco: produtosComExcesso
                 .filter(p => p.cobertura_dias < 15 && p.cobertura_dias !== 999)
                 .sort((a, b) => a.cobertura_dias - b.cobertura_dias)
                 .slice(0, 10),
-            produtos_detalhe: produtosComCobertura,
+            produtos_detalhe: produtosComExcesso,
             recomendacoes
         });
 
