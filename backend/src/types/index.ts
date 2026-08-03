@@ -25,6 +25,8 @@ export interface Produto {
   preco_venda: number;
   estoque_minimo: number;
   estoque_maximo: number;
+  estoque_seguranca: number; // usado na fórmula de capital imobilizado/excesso crítico
+  estoque_ciclico: number;
   lead_time_dias: number;
   quantidade_atual: number;
   possui_validade: boolean;  

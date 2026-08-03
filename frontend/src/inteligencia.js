@@ -255,13 +255,23 @@ function badgeXYZ(c) {
     const cores = { X: 'badge-green', Y: '', Z: 'badge-purple' };
     return `<span class="badge ${cores[c] || 'badge-gray'}" ${c === 'Y' ? 'style="background:#FEFCE8;color:#B45309"' : ''}>${c}</span>`;
 }
+function formatCobertura(dias) {
+    if (dias === 999) return 'Sem consumo';
+    if (dias > 1095) return '> 3 anos';
+    if (dias > 365) return '> 1 ano';
+    return dias;
+}
 function badgeAcao(acao) {
     const mapa = {
         'Manter Estoque': 'badge-green',
         'Acompanhar': '',
         'Otimizar': 'badge-blue',
         'Reduzir Estoque': 'badge-red',
-        'Descontinuar?': 'badge-gray'
+        'Descontinuar?': 'badge-gray',
+        'Promoção': 'badge-purple',
+        'Revisar': 'badge-blue',
+        'Liquidar': 'badge-red',
+        'Descontinuar': 'badge-gray'
     };
     const extra = acao === 'Acompanhar' ? 'style="background:#FEFCE8;color:#B45309"' : '';
     return `<span class="badge ${mapa[acao] || 'badge-gray'}" ${extra}>${acao}</span>`;
@@ -291,7 +301,7 @@ function renderTabela() {
             <td class="mono">${formatKz(p.valor_stock)}</td>
             <td class="mono">${formatKz(p.cmv)}</td>
             <td class="mono">${p.giro_item}</td>
-            <td class="mono">${p.cobertura_dias === 999 ? '—' : p.cobertura_dias}</td>
+            <td class="mono">${formatCobertura(p.cobertura_dias)}</td>
             <td class="mono">${p.margem_pct}%</td>
             <td>${badgeAcao(p.acao_recomendada)}</td>
         </tr>

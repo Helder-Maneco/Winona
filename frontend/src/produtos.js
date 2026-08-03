@@ -230,6 +230,8 @@ window.abrirEdicao = function(id) {
     document.getElementById('fPrecoVenda').value   = p.preco_venda || '';
     document.getElementById('fEstoqueMinimo').value = p.estoque_minimo || 0;
     document.getElementById('fEstoqueMaximo').value = p.estoque_maximo || 0;
+    document.getElementById('fEstoqueSeguranca').value = p.estoque_seguranca || 0;
+    document.getElementById('fEstoqueCiclico').value   = p.estoque_ciclico || 0;
     document.getElementById('fLeadTime').value   = p.lead_time_dias || 0;
     document.getElementById('fPossuiValidade').checked = p.possui_validade;
 
@@ -289,6 +291,8 @@ produtoForm.addEventListener('submit', async (e) => {
         preco_venda:     parseFloat(document.getElementById('fPrecoVenda').value) || null,
         estoque_minimo:  parseInt(document.getElementById('fEstoqueMinimo').value) || 0,
         estoque_maximo:  parseInt(document.getElementById('fEstoqueMaximo').value) || 0,
+        estoque_seguranca: parseInt(document.getElementById('fEstoqueSeguranca').value) || 0,
+        estoque_ciclico:   parseInt(document.getElementById('fEstoqueCiclico').value) || 0,
         lead_time_dias:  parseInt(document.getElementById('fLeadTime').value) || 0,
         possui_validade: possuiValidade,
         dias_validade:   possuiValidade ? parseInt(document.getElementById('fDiasValidade').value) || null : null,

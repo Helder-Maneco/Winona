@@ -24,13 +24,13 @@ const ACAO_RECOMENDADA: Record<string, string> = {
 
 router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const [produtos, movimentacoes, alertas, ultimoInventario] = await Promise.all([
+        const [produtos, movimentacoes, alertas, ultimoInventario, ultimasVendas] = await Promise.all([
             pool.query(`
                 SELECT
                     p.id, p.ume, p.nome, p.categoria_id,
                     c.nome AS categoria_nome,
                     p.quantidade_atual, p.estoque_minimo,
-                    p.estoque_maximo, p.lead_time_dias,
+                    p.estoque_maximo, p.estoque_seguranca, p.lead_time_dias,
                     p.preco_venda, p.preco_compra,
                     COALESCE(p.quantidade_atual * p.preco_venda, 0) AS valor_stock,
                     COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
@@ -69,6 +69,15 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 WHERE status = 'finalizado' AND acuracia_percentual IS NOT NULL
                 ORDER BY data_finalizacao DESC NULLS LAST
                 LIMIT 1
+            `),
+
+            // Última venda de cada produto, sem limite de 90 dias — usado para
+            // as regras de "sem venda há X dias" (Revisar/Liquidar/Descontinuar).
+            pool.query(`
+                SELECT produto_id, MAX(data) AS ultima_venda
+                FROM movimentacoes
+                WHERE tipo = 'saida'
+                GROUP BY produto_id
             `)
         ]);
 
@@ -76,19 +85,31 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         const movs  = movimentacoes.rows;
         const alrts = alertas.rows;
 
+        // --- Dias sem venda por produto (histórico completo, não só 90 dias) ---
+        const diasSemVendaPorProduto: Record<number, number | null> = {};
+        prods.forEach(p => { diasSemVendaPorProduto[p.id] = null; }); // null = nunca vendeu (sem dado suficiente p/ julgar)
+        ultimasVendas.rows.forEach(v => {
+            const diff = Math.floor((Date.now() - new Date(v.ultima_venda).getTime()) / 86400000);
+            diasSemVendaPorProduto[v.produto_id] = diff;
+        });
+
         const valorTotal = prods.reduce((acc, p) => acc + Number(p.valor_stock), 0);
         const custoTotalStock = prods.reduce((acc, p) => acc + Number(p.custo_stock), 0);
 
         // --- Análise ABC (classificação por valor de stock) ---
+        // A classe é decidida pelo acumulado ANTES de somar este item (não depois),
+        // senão um item muito concentrado em valor "puxa" o acumulado sozinho e
+        // acaba classificado como C mesmo sendo o mais valioso do stock.
         let acumulado = 0;
         const abc = prods.map(p => {
             const percentual = valorTotal > 0 ? (Number(p.valor_stock) / valorTotal) * 100 : 0;
+            const classe_abc = acumulado <= 70 ? 'A' : acumulado <= 90 ? 'B' : 'C';
             acumulado += percentual;
             return {
                 ...p,
                 percentual_valor: percentual.toFixed(2),
                 acumulado: acumulado.toFixed(2),
-                classe_abc: acumulado <= 70 ? 'A' : acumulado <= 90 ? 'B' : 'C'
+                classe_abc
             };
         });
 
@@ -203,14 +224,15 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         });
 
         // --- Classificação de excesso de estoque (2 níveis) ---
-        // estoque_maximo = "Estoque de Segurança" | estoque_minimo = "Estoque Cíclico" (nomenclatura definida pelo cliente)
+        // estoque_seguranca é um campo dedicado (não reaproveita estoque_maximo,
+        // que continua a significar "capacidade máxima" no resto do sistema).
         // Capital Imobilizado: Cobertura > 2,5 × (Lead Time + Estoque de Segurança)
         // Excesso Crítico:     Cobertura > 4   × (Lead Time + Estoque de Segurança)
         function classificarExcesso(p: typeof produtosComCobertura[number]): string | null {
             if (p.cobertura_dias === 999 || p.cobertura_dias === 0) return null;
 
             const leadTime = Number(p.lead_time_dias) || 0;
-            const estoqueSeguranca = Number(p.estoque_maximo) || 0;
+            const estoqueSeguranca = Number(p.estoque_seguranca) || 0;
             const base = leadTime + estoqueSeguranca;
 
             if (base <= 0) return null;
@@ -224,6 +246,26 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             ...p,
             situacao_excesso: classificarExcesso(p)
         }));
+
+        // --- Ação recomendada final: regras de "sem venda"/"alto estoque" têm
+        // prioridade sobre a ação genérica da matriz ABC×XYZ, por serem mais
+        // específicas ao comportamento real do produto. ---
+        const produtosComAcaoFinal = produtosComExcesso.map(p => {
+            const diasSemVenda = diasSemVendaPorProduto[p.id];
+            let acao_recomendada = p.acao_recomendada; // fallback: ação da matriz ABC×XYZ
+
+            if (diasSemVenda !== null && diasSemVenda >= 365) {
+                acao_recomendada = 'Descontinuar';
+            } else if (diasSemVenda !== null && diasSemVenda >= 180) {
+                acao_recomendada = 'Liquidar';
+            } else if (diasSemVenda !== null && diasSemVenda >= 90) {
+                acao_recomendada = 'Revisar';
+            } else if (p.situacao_excesso === 'capital_imobilizado' || p.situacao_excesso === 'excesso_critico') {
+                acao_recomendada = 'Promoção';
+            }
+
+            return { ...p, dias_sem_venda: diasSemVenda, acao_recomendada };
+        });
 
         const capitalImobilizadoLista = produtosComExcesso.filter(p => p.situacao_excesso === 'capital_imobilizado');
         const excessoCriticoLista     = produtosComExcesso.filter(p => p.situacao_excesso === 'excesso_critico');
@@ -378,11 +420,11 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             matriz_combinada: matrizCombinada,
             curva_demanda: ultimos30,
             saude_categorias: saudeArray,
-            produtos_risco: produtosComExcesso
+            produtos_risco: produtosComAcaoFinal
                 .filter(p => p.cobertura_dias < 15 && p.cobertura_dias !== 999)
                 .sort((a, b) => a.cobertura_dias - b.cobertura_dias)
                 .slice(0, 10),
-            produtos_detalhe: produtosComExcesso,
+            produtos_detalhe: produtosComAcaoFinal,
             recomendacoes
         });
 
