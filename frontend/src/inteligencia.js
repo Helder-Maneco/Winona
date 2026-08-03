@@ -67,10 +67,21 @@ function renderMetricas(m) {
 function renderIndicadores(ind) {
     document.getElementById('iCapitalParado').textContent = formatKz(ind.capital_parado);
     document.getElementById('iCapitalParadoSub').textContent = `${ind.itens_obsoletos} produto(s) sem saída em 90 dias`;
-    document.getElementById('iTaxaRuptura').textContent = `${ind.taxa_ruptura}%`;
-    document.getElementById('iAcuracidade').textContent = ind.acuracidade_estoque !== null
-        ? `${ind.acuracidade_estoque}%`
-        : 'Sem inventário';
+
+    const taxaRupturaEl = document.getElementById('iTaxaRuptura');
+    taxaRupturaEl.textContent = `${ind.taxa_ruptura}%`;
+    taxaRupturaEl.className = 'mini-stat-value' +
+        (Number(ind.taxa_ruptura) >= 10 ? ' critico' : Number(ind.taxa_ruptura) > 0 ? ' atencao' : '');
+
+    const acuracidadeEl = document.getElementById('iAcuracidade');
+    if (ind.acuracidade_estoque !== null) {
+        acuracidadeEl.textContent = `${ind.acuracidade_estoque}%`;
+        acuracidadeEl.className = 'mini-stat-value' + (Number(ind.acuracidade_estoque) < 90 ? ' atencao' : '');
+    } else {
+        acuracidadeEl.textContent = 'Sem inventário';
+        acuracidadeEl.className = 'mini-stat-value';
+    }
+
     document.getElementById('iObsoletos').textContent = ind.itens_obsoletos;
 }
 

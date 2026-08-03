@@ -39,14 +39,12 @@ async function carregarMovimentacoes() {
     const tbody = document.getElementById('movTableBody');
     tbody.innerHTML = `<tr><td colspan="9" class="table-empty">A carregar...</td></tr>`;
 
-    const tipo       = document.getElementById('filterTipo').value;
-    const dataInicio = document.getElementById('filterDataInicio').value;
-    const dataFim    = document.getElementById('filterDataFim').value;
+    const tipo = document.getElementById('filterTipo').value;
+    const data = document.getElementById('filterData').value;
 
     let query = '?';
-    if (tipo)       query += `tipo=${tipo}&`;
-    if (dataInicio) query += `data_inicio=${dataInicio}&`;
-    if (dataFim)    query += `data_fim=${dataFim}&`;
+    if (tipo) query += `tipo=${tipo}&`;
+    if (data) query += `data=${data}&`;
 
     const movs = await apiFetch(`/api/v1/movimentacoes${query}`);
     if (!movs) return;
@@ -227,12 +225,34 @@ document.getElementById('movForm').addEventListener('submit', async (e) => {
     carregarMovimentacoes();
 });
 
-// --- Filtros ---
-document.getElementById('btnFiltrar').addEventListener('click', carregarMovimentacoes);
-document.getElementById('btnLimpar').addEventListener('click', () => {
+// --- Filtros: aplicam automaticamente ao mudar ---
+document.getElementById('filterTipo').addEventListener('change', carregarMovimentacoes);
+document.getElementById('filterData').addEventListener('change', carregarMovimentacoes);
+
+document.getElementById('btnLimpar').addEventListener('click', async () => {
+    const confirmacao = prompt(
+        'Isto vai APAGAR PERMANENTEMENTE todo o histórico de movimentações da base de dados.\n' +
+        'Esta ação não pode ser desfeita e o stock actual dos produtos NÃO é alterado — só perdes o histórico.\n\n' +
+        'Para confirmar, escreve APAGAR (em maiúsculas) e clica OK:'
+    );
+
+    if (confirmacao !== 'APAGAR') {
+        if (confirmacao !== null) alert('Confirmação incorrecta. Nada foi apagado.');
+        return;
+    }
+
+    const resultado = await apiFetch('/api/v1/movimentacoes/todas', { method: 'DELETE' });
+    if (!resultado) return;
+
+    if (resultado.error) {
+        alert(resultado.error);
+        return;
+    }
+
+    alert(`Histórico apagado (${resultado.total_apagado} movimentações removidas).`);
+
     document.getElementById('filterTipo').value = '';
-    document.getElementById('filterDataInicio').value = '';
-    document.getElementById('filterDataFim').value = '';
+    document.getElementById('filterData').value = '';
     carregarMovimentacoes();
 });
 

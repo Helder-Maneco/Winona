@@ -61,24 +61,58 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
 router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const resultado = await pool.query(`
-            SELECT id, ume, nome, quantidade_atual,
-                   estoque_minimo, estoque_maximo,
-                   CASE
-                       WHEN quantidade_atual = 0              THEN 'ruptura'
-                       WHEN quantidade_atual < estoque_minimo THEN 'estoque_baixo'
-                       WHEN quantidade_atual > estoque_maximo THEN 'excesso'
-                   END AS tipo_alerta
-            FROM produtos
-            WHERE ativo = true
-              AND (
-                  quantidade_atual < estoque_minimo OR
-                  quantidade_atual > estoque_maximo
-              )
-            ORDER BY quantidade_atual ASC
-        `);
+        const [produtosRes, vendasRes] = await Promise.all([
+            pool.query(`
+                SELECT id, ume, nome, quantidade_atual,
+                       estoque_minimo, estoque_maximo, lead_time_dias
+                FROM produtos
+                WHERE ativo = true
+            `),
+            pool.query(`
+                SELECT produto_id, SUM(quantidade_movimentada) AS total_saida_90d
+                FROM movimentacoes
+                WHERE tipo = 'saida' AND data >= NOW() - INTERVAL '90 days'
+                GROUP BY produto_id
+            `)
+        ]);
 
-        res.json(resultado.rows);
+        const vendasPorProduto: Record<number, number> = {};
+        vendasRes.rows.forEach(v => {
+            vendasPorProduto[v.produto_id] = Number(v.total_saida_90d);
+        });
+
+        // Mesma fórmula usada em /api/v1/inteligencia/resumo:
+        // estoque_maximo = "Estoque de Segurança" | estoque_minimo = "Estoque Cíclico"
+        // Capital Imobilizado: Cobertura > 2,5 × (Lead Time + Estoque de Segurança)
+        // Excesso Crítico:     Cobertura > 4   × (Lead Time + Estoque de Segurança)
+        const alertas = produtosRes.rows
+            .map(p => {
+                const demandaDiaria = (vendasPorProduto[p.id] || 0) / 90;
+                const coberturaDias = demandaDiaria > 0
+                    ? Math.floor(p.quantidade_atual / demandaDiaria)
+                    : (p.quantidade_atual > 0 ? 999 : 0);
+
+                const leadTime = Number(p.lead_time_dias) || 0;
+                const estoqueSeguranca = Number(p.estoque_maximo) || 0;
+                const base = leadTime + estoqueSeguranca;
+
+                let tipo_alerta: string | null = null;
+
+                if (p.quantidade_atual === 0) {
+                    tipo_alerta = 'ruptura';
+                } else if (p.quantidade_atual < p.estoque_minimo) {
+                    tipo_alerta = 'estoque_baixo';
+                } else if (base > 0 && coberturaDias !== 999) {
+                    if (coberturaDias > 4 * base) tipo_alerta = 'excesso_critico';
+                    else if (coberturaDias > 2.5 * base) tipo_alerta = 'capital_imobilizado';
+                }
+
+                return { ...p, cobertura_dias: coberturaDias, tipo_alerta };
+            })
+            .filter(p => p.tipo_alerta !== null)
+            .sort((a, b) => a.quantidade_atual - b.quantidade_atual);
+
+        res.json(alertas);
 
     } catch (error) {
         console.error('Erro ao buscar alertas:', error);
@@ -227,20 +261,41 @@ router.delete('/:id', authorize('admin'), async (req: AuthRequest, res: Response
     const { id } = req.params;
 
     try {
-        const resultado = await pool.query(
-            'UPDATE produtos SET ativo = false WHERE id = $1 RETURNING id, nome',
-            [id]
-        );
+        const produto = await pool.query('SELECT id, nome, ativo FROM produtos WHERE id = $1', [id]);
 
-        if (resultado.rows.length === 0) {
+        if (produto.rows.length === 0) {
             res.status(404).json({ error: 'Produto não encontrado' });
             return;
         }
 
-        res.json({ message: 'Produto desactivado', produto: resultado.rows[0] });
+        // Produto ainda activo -> soft-delete (só desactiva, preserva tudo)
+        if (produto.rows[0].ativo) {
+            const resultado = await pool.query(
+                'UPDATE produtos SET ativo = false WHERE id = $1 RETURNING id, nome',
+                [id]
+            );
+            res.json({ message: 'Produto desactivado', produto: resultado.rows[0] });
+            return;
+        }
+
+        // Produto já inactivo -> só apaga de vez se não tiver nenhum histórico associado
+        const [movs, itensInv] = await Promise.all([
+            pool.query('SELECT 1 FROM movimentacoes WHERE produto_id = $1 LIMIT 1', [id]),
+            pool.query('SELECT 1 FROM itens_inventario WHERE produto_id = $1 LIMIT 1', [id])
+        ]);
+
+        if (movs.rows.length > 0 || itensInv.rows.length > 0) {
+            res.status(409).json({
+                error: 'Este produto tem histórico de movimentações ou inventário associado e não pode ser apagado em definitivo — permanece inactivo.'
+            });
+            return;
+        }
+
+        await pool.query('DELETE FROM produtos WHERE id = $1', [id]);
+        res.json({ message: 'Produto apagado em definitivo', produto: produto.rows[0] });
 
     } catch (error) {
-        console.error('Erro ao desactivar produto:', error);
+        console.error('Erro ao apagar/desactivar produto:', error);
         res.status(500).json({ error: 'Erro interno do servidor' });
     }
 });

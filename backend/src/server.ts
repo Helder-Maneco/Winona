@@ -9,6 +9,7 @@ import movimentacoesRoutes from './routes/movimentos';
 import lojasRoutes from './routes/lojas';
 import rateLimit from 'express-rate-limit';
 import inteligenciaRoutes from './routes/inteligencia';
+import alertasRoutes from './routes/alertas';
 
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -18,17 +19,18 @@ const globalLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-
 const app: Application = express();
 //=====================
 // MIDDLEWARE
 //=====================
-app.use(globalLimiter);
-// CORS - Permite frontend acessar
+
+// CORS - Permite frontend acessar (tem de vir antes do rate limiter,
+// para que respostas bloqueadas pelo limiter também incluam os headers CORS)
 app.use(cors({
     origin: config.cors.origin,
     credentials: true
 }));
+app.use(globalLimiter);
 
 // Body Parser - Lê JSON das requisições
 app.use(express.json());
@@ -66,6 +68,7 @@ app.use('/api/v1/movimentacoes', movimentacoesRoutes);
 app.use('/api/v1/armazens', lojasRoutes);
 app.use('/api/v1/categorias', categoriasRoutes);
 app.use('/api/v1/inteligencia', inteligenciaRoutes);
+app.use('/api/alertas', alertasRoutes);
 // Health check - Verifica conexão com banco
 app.get('/health', async (req: Request, res: Response) => {
     try {
@@ -114,9 +117,9 @@ const PORT = config.server.port;
 
 app.listen(PORT, () => {
     console.log('\n═══════════════════════════════════');
-    console.log(`🚀 Servidor: http://localhost:${PORT}`);
-    console.log(`📍 Ambiente: ${config.server.env}`);
-    console.log(`🗄️  Banco: winona (PostgreSQL)`);
+    console.log(` Servidor: http://localhost:${PORT}`);
+    console.log(` Ambiente: ${config.server.env}`);
+    console.log(`  Banco: winona (PostgreSQL)`);
     console.log('═══════════════════════════════════\n');
 });
 

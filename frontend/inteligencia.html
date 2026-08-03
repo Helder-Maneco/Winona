@@ -88,8 +88,8 @@
         <!-- Matriz ABC -->
         <div class="section-card">
           <div class="section-header"><h2>Matriz ABC (Valor)</h2></div>
-          <div style="display:flex;align-items:center;gap:16px;padding:16px">
-            <div style="width:130px;height:130px;flex-shrink:0">
+          <div class="matriz-donut-row">
+            <div class="matriz-donut-box">
               <canvas id="chartABC"></canvas>
             </div>
             <div id="tabelaABC" style="flex:1"></div>
@@ -100,8 +100,8 @@
         <!-- Matriz XYZ -->
         <div class="section-card">
           <div class="section-header"><h2>Matriz XYZ (Variabilidade da Demanda)</h2></div>
-          <div style="display:flex;align-items:center;gap:16px;padding:16px">
-            <div style="width:130px;height:130px;flex-shrink:0">
+          <div class="matriz-donut-row">
+            <div class="matriz-donut-box">
               <canvas id="chartXYZ"></canvas>
             </div>
             <div id="tabelaXYZ" style="flex:1"></div>
@@ -166,20 +166,40 @@
             <div class="section-header"><h2>Indicadores de Desempenho</h2></div>
             <div class="mini-stat-grid">
               <div class="mini-stat-card">
-                <span class="mini-stat-label">Capital Parado</span>
+                <div class="mini-stat-top">
+                  <div class="mini-stat-icon orange">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+                  </div>
+                  <span class="mini-stat-label">Capital Parado</span>
+                </div>
                 <span class="mini-stat-value" id="iCapitalParado">—</span>
                 <span class="mini-stat-sub" id="iCapitalParadoSub">—</span>
               </div>
               <div class="mini-stat-card">
-                <span class="mini-stat-label">Taxa de Ruptura</span>
+                <div class="mini-stat-top">
+                  <div class="mini-stat-icon red">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  </div>
+                  <span class="mini-stat-label">Taxa de Ruptura</span>
+                </div>
                 <span class="mini-stat-value" id="iTaxaRuptura">—</span>
               </div>
               <div class="mini-stat-card">
-                <span class="mini-stat-label">Acuracidade do Estoque</span>
+                <div class="mini-stat-top">
+                  <div class="mini-stat-icon blue">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                  </div>
+                  <span class="mini-stat-label">Acuracidade do Estoque</span>
+                </div>
                 <span class="mini-stat-value" id="iAcuracidade">—</span>
               </div>
               <div class="mini-stat-card">
-                <span class="mini-stat-label">Itens Obsoletos</span>
+                <div class="mini-stat-top">
+                  <div class="mini-stat-icon gray">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+                  </div>
+                  <span class="mini-stat-label">Itens Obsoletos</span>
+                </div>
                 <span class="mini-stat-value" id="iObsoletos">—</span>
                 <a href="#" class="mini-stat-sub" style="color:var(--blue-600)">Ver lista →</a>
               </div>
@@ -188,7 +208,7 @@
 
           <div class="section-card">
             <div class="section-header"><h2>Distribuição do Valor por Classe ABC</h2></div>
-            <div style="padding:16px;height:180px">
+            <div class="chart-distribuicao-wrap">
               <canvas id="chartDistribuicao"></canvas>
             </div>
           </div>
@@ -203,4 +223,3 @@
     <script type="module" src="/src/inteligencia.js"></script>
   </body>
 </html>
-

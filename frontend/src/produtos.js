@@ -127,7 +127,7 @@ function renderTabela(lista) {
                 <button class="btn-icon" onclick="abrirEdicao(${p.id})" title="Editar">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button class="btn-icon danger" onclick="desativarProduto(${p.id}, '${p.nome}')" title="Desactivar">
+                <button class="btn-icon danger" onclick="desativarProduto(${p.id}, '${p.nome}', ${p.ativo})" title="${p.ativo ? 'Desactivar' : 'Apagar em definitivo'}">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 </button>
             </div>` : '—';
@@ -241,10 +241,21 @@ window.abrirEdicao = function(id) {
     abrirModal('Editar Produto');
 };
 
-// --- Desactiva produto ---
-window.desativarProduto = async function(id, nome) {
-    if (!confirm(`Desactivar "${nome}"?`)) return;
-    await apiFetch(`/api/v1/produtos/${id}`, { method: 'DELETE' });
+// --- Desactiva ou apaga em definitivo (se já inactivo e sem histórico) ---
+window.desativarProduto = async function(id, nome, ativo) {
+    const mensagem = ativo
+        ? `Desactivar "${nome}"?`
+        : `"${nome}" já está inactivo. Tentar apagar em definitivo? (só resulta se não tiver histórico de movimentações)`;
+
+    if (!confirm(mensagem)) return;
+
+    const resultado = await apiFetch(`/api/v1/produtos/${id}`, { method: 'DELETE' });
+
+    if (resultado?.error) {
+        alert(resultado.error);
+        return;
+    }
+
     carregarProdutos();
 };
 

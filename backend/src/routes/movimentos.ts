@@ -12,12 +12,12 @@ router.use(authenticate);
 //=====================
 
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
-    const { produto_id, tipo, data_inicio, data_fim } = req.query;
+    const { produto_id, tipo, data } = req.query;
 
     try {
         let query = `
             SELECT m.id, m.tipo, m.quantidade_movimentada,
-                   m.custo_unitario, m.data, m.observacao,
+                   m.custo_unitario, m.data, m.data_validade, m.observacao,
                    p.nome AS produto_nome, p.ume,
                    u.nome AS usuario_nome
             FROM movimentacoes m
@@ -36,13 +36,9 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
             query += ` AND m.tipo = $${i++}`;
             params.push(tipo);
         }
-        if (data_inicio) {
-            query += ` AND m.data >= $${i++}`;
-            params.push(data_inicio);
-        }
-        if (data_fim) {
-            query += ` AND m.data <= $${i++}`;
-            params.push(data_fim);
+        if (data) {
+            query += ` AND m.data::date = $${i++}::date`;
+            params.push(data);
         }
 
         query += ' ORDER BY m.data DESC LIMIT 500';
@@ -89,7 +85,7 @@ router.get('/produto/:id', async (req: AuthRequest, res: Response): Promise<void
 //=====================
 
 router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthRequest, res: Response): Promise<void> => {
-    const { produto_id, tipo, quantidade_movimentada, custo_unitario, observacao } = req.body;
+    const { produto_id, tipo, quantidade_movimentada, custo_unitario, data_validade, observacao } = req.body;
 
     if (!produto_id || !tipo || !quantidade_movimentada) {
         res.status(400).json({ error: 'produto do id, tipo e quantidade movimentada são obrigatórios' });
@@ -154,10 +150,10 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
 
         // Regista a movimentação
         const movRes = await client.query(`
-            INSERT INTO movimentacoes (produto_id, tipo, quantidade_movimentada, custo_unitario, usuario_id, observacao)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO movimentacoes (produto_id, tipo, quantidade_movimentada, custo_unitario, data_validade, usuario_id, observacao)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING *`,
-            [produto_id, tipo, quantidade_movimentada, custo_unitario ?? null, req.user!.id, observacao ?? null]
+            [produto_id, tipo, quantidade_movimentada, custo_unitario ?? null, data_validade ?? null, req.user!.id, observacao ?? null]
         );
 
         // Actualiza stock do produto
@@ -249,7 +245,7 @@ router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promis
 
 //=====================
 // GET /api/v1/movimentacoes/alertas/sem-movimentacao
-// Produtos sem movimentação há mais de 35 dias
+// Produtos sem movimentação há mais de 90 dias
 //=====================
 
 router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response): Promise<void> => {
@@ -265,7 +261,7 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
             WHERE p.ativo = true
               AND p.quantidade_atual > 0
             GROUP BY p.id, p.nome, p.ume, p.quantidade_atual, p.preco_venda
-            HAVING MAX(m.data) < NOW() - INTERVAL '35 days'
+            HAVING MAX(m.data) < NOW() - INTERVAL '90 days'
                 OR MAX(m.data) IS NULL
             ORDER BY dias_parado DESC NULLS FIRST
         `);
@@ -278,5 +274,23 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
     }
 });
 
+
+//=====================
+// DELETE /api/v1/movimentacoes/todas
+// Apaga TODO o histórico de movimentações (irreversível). Apenas admin.
+//=====================
+
+router.delete('/todas', authorize('admin'), async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const resultado = await pool.query('DELETE FROM movimentacoes');
+        res.json({
+            mensagem: 'Histórico de movimentações apagado.',
+            total_apagado: resultado.rowCount
+        });
+    } catch (error) {
+        console.error('Erro ao apagar movimentações:', error);
+        res.status(500).json({ error: 'Erro interno do servidor' });
+    }
+});
 
 export default router;
