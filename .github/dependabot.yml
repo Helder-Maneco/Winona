@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # Desativa atualizações de rotina no frontend
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "daily"
+    # Esta linha impede o Dependabot de abrir PRs automáticos de versão
+    open-pull-requests-limit: 0
