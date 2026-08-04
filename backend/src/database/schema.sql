@@ -40,6 +40,8 @@ CREATE TABLE produtos (
     preco_venda      DECIMAL(10,2),
     estoque_minimo   INTEGER DEFAULT 0,
     estoque_maximo   INTEGER DEFAULT 0,
+    estoque_seguranca INTEGER DEFAULT 0, -- usado na fórmula de excesso/capital imobilizado (inteligencia.ts)
+    estoque_ciclico   INTEGER DEFAULT 0, -- idem
     lead_time_dias   INTEGER DEFAULT 0,
     quantidade_atual INTEGER DEFAULT 0,
     possui_validade  BOOLEAN DEFAULT false,

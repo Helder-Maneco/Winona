@@ -18,7 +18,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
             SELECT p.id, p.ume, p.nome, p.categoria_id, p.armazem_id,
                    c.nome AS categoria_nome,
                    p.fornecedor, p.preco_compra, p.preco_venda,
-                   p.estoque_minimo, p.estoque_maximo, p.lead_time_dias,
+                   p.estoque_minimo, p.estoque_maximo, p.estoque_seguranca, p.estoque_ciclico, p.lead_time_dias,
                    p.quantidade_atual, p.possui_validade, p.dias_validade, p.ativo
             FROM produtos p
             LEFT JOIN categorias c ON c.id = p.categoria_id
@@ -64,7 +64,7 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
         const [produtosRes, vendasRes] = await Promise.all([
             pool.query(`
                 SELECT id, ume, nome, quantidade_atual,
-                       estoque_minimo, estoque_maximo, lead_time_dias
+                       estoque_minimo, estoque_maximo, estoque_seguranca, lead_time_dias
                 FROM produtos
                 WHERE ativo = true
             `),
@@ -81,8 +81,7 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
             vendasPorProduto[v.produto_id] = Number(v.total_saida_90d);
         });
 
-        // Mesma fórmula usada em /api/v1/inteligencia/resumo:
-        // estoque_maximo = "Estoque de Segurança" | estoque_minimo = "Estoque Cíclico"
+        // Mesma fórmula usada em /api/v1/inteligencia/resumo (agora com campo dedicado):
         // Capital Imobilizado: Cobertura > 2,5 × (Lead Time + Estoque de Segurança)
         // Excesso Crítico:     Cobertura > 4   × (Lead Time + Estoque de Segurança)
         const alertas = produtosRes.rows
@@ -93,7 +92,7 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
                     : (p.quantidade_atual > 0 ? 999 : 0);
 
                 const leadTime = Number(p.lead_time_dias) || 0;
-                const estoqueSeguranca = Number(p.estoque_maximo) || 0;
+                const estoqueSeguranca = Number(p.estoque_seguranca) || 0;
                 const base = leadTime + estoqueSeguranca;
 
                 let tipo_alerta: string | null = null;
@@ -158,6 +157,7 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
         ume, nome, categoria_id, fornecedor,
         preco_compra, preco_venda,
         estoque_minimo, estoque_maximo,
+        estoque_seguranca, estoque_ciclico,
         lead_time_dias, possui_validade, dias_validade
     } = req.body;
 
@@ -182,13 +182,15 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
                 ume, nome, categoria_id, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo, estoque_maximo,
+                estoque_seguranca, estoque_ciclico,
                 lead_time_dias, possui_validade, dias_validade
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
             RETURNING *`,
             [
                 ume, nome, categoria_id ?? null, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo ?? 0, estoque_maximo ?? 0,
+                estoque_seguranca ?? 0, estoque_ciclico ?? 0,
                 lead_time_dias ?? 0, possui_validade ?? false,
                 possui_validade ? dias_validade : null
             ]
@@ -212,29 +214,33 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
         nome, categoria_id, fornecedor,
         preco_compra, preco_venda,
         estoque_minimo, estoque_maximo,
+        estoque_seguranca, estoque_ciclico,
         lead_time_dias, possui_validade, dias_validade, ativo
     } = req.body;
 
     try {
         const resultado = await pool.query(`
             UPDATE produtos SET
-                nome            = COALESCE($1, nome),
-                categoria_id    = COALESCE($2, categoria_id),
-                fornecedor      = COALESCE($3, fornecedor),
-                preco_compra    = COALESCE($4, preco_compra),
-                preco_venda     = COALESCE($5, preco_venda),
-                estoque_minimo  = COALESCE($6, estoque_minimo),
-                estoque_maximo  = COALESCE($7, estoque_maximo),
-                lead_time_dias  = COALESCE($8, lead_time_dias),
-                possui_validade = COALESCE($9, possui_validade),
-                dias_validade   = COALESCE($10, dias_validade),
-                ativo           = COALESCE($11, ativo)
-            WHERE id = $12
+                nome              = COALESCE($1, nome),
+                categoria_id      = COALESCE($2, categoria_id),
+                fornecedor        = COALESCE($3, fornecedor),
+                preco_compra      = COALESCE($4, preco_compra),
+                preco_venda       = COALESCE($5, preco_venda),
+                estoque_minimo    = COALESCE($6, estoque_minimo),
+                estoque_maximo    = COALESCE($7, estoque_maximo),
+                estoque_seguranca = COALESCE($8, estoque_seguranca),
+                estoque_ciclico   = COALESCE($9, estoque_ciclico),
+                lead_time_dias    = COALESCE($10, lead_time_dias),
+                possui_validade   = COALESCE($11, possui_validade),
+                dias_validade     = COALESCE($12, dias_validade),
+                ativo             = COALESCE($13, ativo)
+            WHERE id = $14
             RETURNING *`,
             [
                 nome, categoria_id ?? null, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo, estoque_maximo,
+                estoque_seguranca, estoque_ciclico,
                 lead_time_dias, possui_validade, dias_validade,
                 ativo, id
             ]
