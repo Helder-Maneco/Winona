@@ -18,13 +18,15 @@ const ACAO_RECOMENDADA: Record<string, string> = {
     'C-Z': 'Descontinuar?'
 };
 
+const DIAS_VALIDADE_CLASSIFICACAO = 90;
+
 //=====================
 // GET /api/v1/inteligencia/resumo
 //=====================
 
 router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const [produtos, movimentacoes, alertas, ultimoInventario, ultimasVendas] = await Promise.all([
+        const [produtos, movimentacoes, alertas, ultimoInventario, ultimasVendas, configRes] = await Promise.all([
             pool.query(`
                 SELECT
                     p.id, p.ume, p.nome, p.categoria_id,
@@ -32,6 +34,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                     p.quantidade_atual, p.estoque_minimo,
                     p.estoque_maximo, p.estoque_seguranca, p.lead_time_dias,
                     p.preco_venda, p.preco_compra,
+                    p.classe_abc AS classe_abc_salva, p.classe_xyz AS classe_xyz_salva,
                     COALESCE(p.quantidade_atual * p.preco_venda, 0) AS valor_stock,
                     COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
                 FROM produtos p
@@ -78,12 +81,24 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 FROM movimentacoes
                 WHERE tipo = 'saida'
                 GROUP BY produto_id
-            `)
+            `),
+
+            // Quando foi a última reclassificação ABC/XYZ geral
+            pool.query(`SELECT ultima_classificacao FROM classificacao_config WHERE id = 1`)
         ]);
 
         const prods = produtos.rows;
         const movs  = movimentacoes.rows;
         const alrts = alertas.rows;
+
+        // --- A classificação ABC/XYZ só é recalculada a cada 90 dias, nunca em
+        // tempo real — evita que a classe de um produto "salte" só porque
+        // alguém acabou de o cadastrar ou de fazer uma venda. ---
+        const ultimaClassificacao: Date | null = configRes.rows[0]?.ultima_classificacao ?? null;
+        const proximaClassificacao = ultimaClassificacao
+            ? new Date(ultimaClassificacao.getTime() + DIAS_VALIDADE_CLASSIFICACAO * 24 * 60 * 60 * 1000)
+            : null;
+        const precisaReclassificar = !ultimaClassificacao || Date.now() >= (proximaClassificacao as Date).getTime();
 
         // --- Dias sem venda por produto (histórico completo, não só 90 dias) ---
         const diasSemVendaPorProduto: Record<number, number | null> = {};
@@ -97,14 +112,21 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         const custoTotalStock = prods.reduce((acc, p) => acc + Number(p.custo_stock), 0);
 
         // --- Análise ABC (classificação por valor de stock) ---
+        // Só recalcula o acumulado/classe quando precisaReclassificar; caso
+        // contrário reaproveita a classe já gravada em produtos.classe_abc.
         // A classe é decidida pelo acumulado ANTES de somar este item (não depois),
         // senão um item muito concentrado em valor "puxa" o acumulado sozinho e
         // acaba classificado como C mesmo sendo o mais valioso do stock.
         let acumulado = 0;
         const abc = prods.map(p => {
             const percentual = valorTotal > 0 ? (Number(p.valor_stock) / valorTotal) * 100 : 0;
-            const classe_abc = acumulado <= 70 ? 'A' : acumulado <= 90 ? 'B' : 'C';
+            const classeCalculadaAgora = acumulado <= 70 ? 'A' : acumulado <= 90 ? 'B' : 'C';
             acumulado += percentual;
+
+            const classe_abc = precisaReclassificar
+                ? classeCalculadaAgora
+                : (p.classe_abc_salva || classeCalculadaAgora); // produto novo sem classe salva ainda: usa a calculada até à próxima reclassificação
+
             return {
                 ...p,
                 percentual_valor: percentual.toFixed(2),
@@ -134,6 +156,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         });
 
         // --- Matriz XYZ (previsibilidade da demanda via Coeficiente de Variação) ---
+        // Mesma regra: só recalcula se precisaReclassificar; senão usa classe_xyz_salva.
         const NUM_DIAS_XYZ = 90;
         const inicioPeriodo = new Date();
         inicioPeriodo.setDate(inicioPeriodo.getDate() - NUM_DIAS_XYZ);
@@ -160,7 +183,26 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         }
 
         const classeXYZPorProduto: Record<number, string> = {};
-        prods.forEach(p => { classeXYZPorProduto[p.id] = classificarXYZ(seriesDiarias[p.id]); });
+        prods.forEach(p => {
+            const calculadaAgora = classificarXYZ(seriesDiarias[p.id]);
+            classeXYZPorProduto[p.id] = precisaReclassificar
+                ? calculadaAgora
+                : (p.classe_xyz_salva || calculadaAgora);
+        });
+
+        // --- Persiste a nova classificação, só quando de facto precisou de recalcular desta vez ---
+        if (precisaReclassificar) {
+            await Promise.all(
+                abc.map(p => pool.query(
+                    'UPDATE produtos SET classe_abc = $1, classe_xyz = $2 WHERE id = $3',
+                    [p.classe_abc, classeXYZPorProduto[p.id], p.id]
+                ))
+            );
+            await pool.query(`
+                INSERT INTO classificacao_config (id, ultima_classificacao) VALUES (1, NOW())
+                ON CONFLICT (id) DO UPDATE SET ultima_classificacao = NOW()
+            `);
+        }
 
         const matrizXYZ = { X: 0, Y: 0, Z: 0 };
         Object.values(classeXYZPorProduto).forEach(c => { matrizXYZ[c as 'X' | 'Y' | 'Z']++; });
@@ -393,6 +435,13 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         }
 
         res.json({
+            classificacao: {
+                ultima_classificacao: precisaReclassificar ? new Date().toISOString() : ultimaClassificacao,
+                proxima_classificacao: precisaReclassificar
+                    ? new Date(Date.now() + DIAS_VALIDADE_CLASSIFICACAO * 24 * 60 * 60 * 1000).toISOString()
+                    : (proximaClassificacao as Date).toISOString(),
+                recalculada_agora: precisaReclassificar
+            },
             metricas: {
                 valor_total_stock: valorTotal,
                 giro_estoque_vezes: giroEstoqueVezes.toFixed(2),
@@ -432,6 +481,25 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             recomendacoes
         });
 
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro interno do servidor' });
+    }
+});
+
+//=====================
+// POST /api/v1/inteligencia/reclassificar
+// Força uma reclassificação ABC/XYZ imediata, ignorando o prazo de 90 dias.
+// Uso manual (ex: o chefe quer forçar um recálculo antes do prazo).
+//=====================
+
+router.post('/reclassificar', async (_req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        await pool.query(`
+            INSERT INTO classificacao_config (id, ultima_classificacao) VALUES (1, NULL)
+            ON CONFLICT (id) DO UPDATE SET ultima_classificacao = NULL
+        `);
+        res.json({ mensagem: 'Reclassificação forçada. Será recalculada no próximo pedido a /resumo.' });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Erro interno do servidor' });
