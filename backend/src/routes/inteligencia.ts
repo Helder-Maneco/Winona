@@ -283,6 +283,9 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         const giroEstoqueVezes = custoTotalStock > 0 ? (custoVendido90 / custoTotalStock) : 0;
         const margemMedia = receitaTotal90 > 0 ? (lucroBrutoTotalGeral / receitaTotal90) * 100 : 0;
 
+        // Demanda diária = quantidade de saída de produtos nos últimos 90 dias / 90
+        const demandaDiariaMedia = totalSaidas / 90;
+
         // --- Curva de demanda (últimos 30 dias) ---
         const ultimos30: Record<string, { entradas: number; saidas: number }> = {};
         for (let i = 29; i >= 0; i--) {
@@ -408,7 +411,8 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 acuracidade_estoque: acuracidadeEstoque !== null ? Number(acuracidadeEstoque).toFixed(1) : null,
                 itens_obsoletos: itensObsoletosLista.length,
                 capital_imobilizado: capitalImobilizadoLista.length,
-                excesso_critico: excessoCriticoLista.length
+                excesso_critico: excessoCriticoLista.length,
+                demanda_diaria_media: demandaDiariaMedia.toFixed(2)
             },
             abc: { A: classeA, B: classeB, C: classeC },
             distribuicao_abc: {

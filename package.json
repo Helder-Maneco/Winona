@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "ip-address": "^10.4.0"
+  }
+}

@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "postcss": "^8.5.15",
+    "postcss": "^8.5.25",
     "vite": "^8.0.12"
   },
   "dependencies": {

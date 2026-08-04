@@ -83,6 +83,7 @@ function renderIndicadores(ind) {
     }
 
     document.getElementById('iObsoletos').textContent = ind.itens_obsoletos;
+    document.getElementById('iDemandaDiaria').textContent = ind.demanda_diaria_media;
 }
 
 // --- Matriz ABC ---
