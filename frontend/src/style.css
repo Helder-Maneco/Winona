@@ -702,6 +702,7 @@ body.app-page {
   gap: 16px;
   box-shadow: var(--shadow);
   border: 1px solid var(--gray-100);
+  min-width: 0;
 }
 
 .metric-icon {
@@ -753,6 +754,7 @@ body.app-page {
   color: var(--gray-900);
   font-family: var(--font-mono);
   letter-spacing: -0.5px;
+  overflow-wrap: break-word;
 }
 
 /* --- Section card --- */
@@ -1086,7 +1088,7 @@ body.app-page {
 
 .metrics-grid-6 {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 14px;
 }
 

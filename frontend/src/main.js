@@ -2,7 +2,7 @@
 // WINONA STOCK — LOGIN
 // ==============================
 
-const API_URL = 'http://localhost:3000';
+import { API_URL } from './config.js';
 
 // --- Elementos ---
 const form       = document.getElementById('loginForm');

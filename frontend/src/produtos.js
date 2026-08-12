@@ -81,8 +81,8 @@ async function carregarProdutos() {
     const tbody = document.getElementById('produtosTableBody');
     tbody.innerHTML = `<tr><td colspan="8" class="table-empty">A carregar...</td></tr>`;
 
-    const ativo      = document.getElementById('filterAtivo').value;
-    const search     = document.getElementById('searchInput').value.trim();
+    const ativo       = document.getElementById('filterAtivo').value;
+    const search      = document.getElementById('searchInput').value.trim();
     const categoriaId = document.getElementById('filterCategoria').value;
 
     let query = '?';
@@ -94,6 +94,13 @@ async function carregarProdutos() {
     if (!produtos) return;
 
     renderTabela(produtos);
+}
+
+// --- Evita XSS ao inserir texto vindo do utilizador (nome, ume, categoria) no innerHTML ---
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
 }
 
 // --- Renderiza tabela ---
@@ -124,19 +131,19 @@ function renderTabela(lista) {
 
         const acoes = podeEditar ? `
             <div class="table-actions">
-                <button class="btn-icon" onclick="abrirEdicao(${p.id})" title="Editar">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                <button class="btn-icon" data-action="editar" data-id="${p.id}" title="Editar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button class="btn-icon danger" onclick="desativarProduto(${p.id}, '${p.nome}', ${p.ativo})" title="${p.ativo ? 'Desactivar' : 'Apagar em definitivo'}">
+                <button class="btn-icon danger" data-action="desativar" data-id="${p.id}" title="${p.ativo ? 'Desactivar' : 'Apagar em definitivo'}">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 </button>
             </div>` : '—';
 
         return `
             <tr>
-                <td>${p.nome}</td>
-                <td class="mono">${p.ume}</td>
-                <td>${categoriaNome}</td>
+                <td>${escapeHtml(p.nome)}</td>
+                <td class="mono">${escapeHtml(p.ume)}</td>
+                <td>${escapeHtml(categoriaNome)}</td>
                 <td class="mono">${p.quantidade_atual}</td>
                 <td class="mono">${p.estoque_minimo}</td>
                 <td class="mono">${preco}</td>
@@ -146,6 +153,22 @@ function renderTabela(lista) {
         `;
     }).join('');
 }
+
+// --- Delegação de eventos da tabela ---
+document.getElementById('produtosTableBody').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+
+    const id = Number(btn.dataset.id);
+    const produto = produtos.find(p => p.id === id);
+    if (!produto) return;
+
+    if (btn.dataset.action === 'editar') {
+        abrirEdicao(id);
+    } else if (btn.dataset.action === 'desativar') {
+        desativarProduto(produto.id, produto.nome, produto.ativo);
+    }
+});
 
 // --- Modal ---
 const modalOverlay = document.getElementById('modalOverlay');
@@ -221,18 +244,16 @@ window.abrirEdicao = function(id) {
     if (!p) return;
 
     editandoId = id;
-    document.getElementById('produtoId').value   = id;
-    document.getElementById('fUme').value        = p.ume;
-    document.getElementById('fNome').value       = p.nome;
-    document.getElementById('fCategoria').value  = p.categoria_id || '';
-    document.getElementById('fFornecedor').value = p.fornecedor || '';
+    document.getElementById('produtoId').value     = id;
+    document.getElementById('fUme').value          = p.ume;
+    document.getElementById('fNome').value         = p.nome;
+    document.getElementById('fCategoria').value    = p.categoria_id || '';
+    document.getElementById('fFornecedor').value   = p.fornecedor || '';
     document.getElementById('fPrecoCompra').value  = p.preco_compra || '';
     document.getElementById('fPrecoVenda').value   = p.preco_venda || '';
     document.getElementById('fEstoqueMinimo').value = p.estoque_minimo || 0;
     document.getElementById('fEstoqueMaximo').value = p.estoque_maximo || 0;
-    document.getElementById('fEstoqueSeguranca').value = p.estoque_seguranca || 0;
-    document.getElementById('fEstoqueCiclico').value   = p.estoque_ciclico || 0;
-    document.getElementById('fLeadTime').value   = p.lead_time_dias || 0;
+    document.getElementById('fLeadTime').value     = p.lead_time_dias || 0;
     document.getElementById('fPossuiValidade').checked = p.possui_validade;
 
     if (p.possui_validade) {
@@ -243,7 +264,7 @@ window.abrirEdicao = function(id) {
     abrirModal('Editar Produto');
 };
 
-// --- Desactiva ou apaga em definitivo (se já inactivo e sem histórico) ---
+// --- Desactiva ou apaga em definitivo ---
 window.desativarProduto = async function(id, nome, ativo) {
     const mensagem = ativo
         ? `Desactivar "${nome}"?`
@@ -291,8 +312,6 @@ produtoForm.addEventListener('submit', async (e) => {
         preco_venda:     parseFloat(document.getElementById('fPrecoVenda').value) || null,
         estoque_minimo:  parseInt(document.getElementById('fEstoqueMinimo').value) || 0,
         estoque_maximo:  parseInt(document.getElementById('fEstoqueMaximo').value) || 0,
-        estoque_seguranca: parseInt(document.getElementById('fEstoqueSeguranca').value) || 0,
-        estoque_ciclico:   parseInt(document.getElementById('fEstoqueCiclico').value) || 0,
         lead_time_dias:  parseInt(document.getElementById('fLeadTime').value) || 0,
         possui_validade: possuiValidade,
         dias_validade:   possuiValidade ? parseInt(document.getElementById('fDiasValidade').value) || null : null,

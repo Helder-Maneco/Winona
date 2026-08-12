@@ -32,7 +32,9 @@ async function apiFetch(path) {
 }
 
 function formatKz(valor) {
-    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' });
+    // toLocaleString('pt-AO', {currency}) usa espaço não-quebrável (\u00A0) como
+    // separador — troca por espaço normal pra permitir quebra de linha em cards estreitos.
+    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' }).replace(/\u00A0/g, ' ');
 }
 
 async function init() {
@@ -57,6 +59,7 @@ async function init() {
 function renderMetricas(m) {
     document.getElementById('mValorTotal').textContent = formatKz(m.valor_total_stock);
     document.getElementById('mGiroEstoque').textContent = `${m.giro_estoque_vezes} vezes`;
+    document.getElementById('mDemandaDiaria').textContent = `${m.demanda_diaria_media} un/dia`;
     document.getElementById('mCobertura').textContent = `${m.cobertura_media} dias`;
     document.getElementById('mMargem').textContent = `${m.margem_media}%`;
     document.getElementById('mGmroi').textContent = m.gmroi_medio_loja;
@@ -83,7 +86,6 @@ function renderIndicadores(ind) {
     }
 
     document.getElementById('iObsoletos').textContent = ind.itens_obsoletos;
-    document.getElementById('iDemandaDiaria').textContent = ind.demanda_diaria_media;
 }
 
 // --- Matriz ABC ---
@@ -214,12 +216,17 @@ function renderDistribuicao(dist) {
     const ctx = document.getElementById('chartDistribuicao');
     if (!ctx) return;
 
+    const valoresReais = [dist.A.percentual, dist.B.percentual, dist.C.percentual];
+    // Clampa só quem é > 0 pra um mínimo visível na barra — B fica em 0 de verdade
+    // (não teve nenhum item), mas C (ex: 0.1%) fica visível em vez de sumir na escala.
+    const valoresExibidos = valoresReais.map(v => v > 0 ? Math.max(v, 1.5) : 0);
+
     new Chart(ctx, {
         type: 'bar',
         data: {
             labels: ['A', 'B', 'C'],
             datasets: [{
-                data: [dist.A.percentual, dist.B.percentual, dist.C.percentual],
+                data: valoresExibidos,
                 backgroundColor: ['#F97316', '#EAB308', '#22C55E'],
                 borderRadius: 4,
                 barThickness: 18
@@ -231,7 +238,7 @@ function renderDistribuicao(dist) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.x.toFixed(1)}%` } }
+                tooltip: { callbacks: { label: (ctx) => `${valoresReais[ctx.dataIndex].toFixed(1)}%` } }
             },
             scales: {
                 x: { min: 0, max: 100, grid: { color: '#F3F4F6' }, ticks: { callback: (v) => `${v}%`, font: { size: 10 } } },

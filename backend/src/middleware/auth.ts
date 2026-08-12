@@ -11,16 +11,21 @@ export interface AuthRequest extends Request {
     };
 }
 
-// Verifica se o token JWT é válido
+// Verifica se o token JWT é válido (aceita via header Authorization OU via cookie httpOnly)
 export function authenticate(req: AuthRequest, res: Response, next: NextFunction): void {
     const authHeader = req.headers.authorization;
+    let token: string | undefined;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+        token = authHeader.split(' ')[1];
+    } else if (req.cookies?.token) {
+        token = req.cookies.token;
+    }
+
+    if (!token) {
         res.status(401).json({ error: 'Token não fornecido' });
         return;
     }
-
-    const token = authHeader.split(' ')[1];
 
     try {
         const decoded = jwt.verify(token, config.jwt.secret) as AuthRequest['user'];
@@ -37,12 +42,10 @@ export function authorize(...perfis: string[]) {
             res.status(401).json({ error: 'Não autenticado' });
             return;
         }
-
         if (!perfis.includes(req.user.perfil)) {
             res.status(403).json({ error: 'Sem permissão para aceder a este recurso' });
             return;
         }
-
         next();
     };
 }
