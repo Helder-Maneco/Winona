@@ -11,6 +11,7 @@ import lojasRoutes from './routes/lojas';
 import rateLimit from 'express-rate-limit';
 import inteligenciaRoutes from './routes/inteligencia';
 import alertasRoutes from './routes/alertas';
+import relatoriosRoutes from './routes/relatorios';
 
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -71,6 +72,7 @@ app.use('/api/v1/armazens', lojasRoutes);
 app.use('/api/v1/categorias', categoriasRoutes);
 app.use('/api/v1/inteligencia', inteligenciaRoutes);
 app.use('/api/alertas', alertasRoutes);
+app.use('/api/v1/relatorios', relatoriosRoutes);
 // Health check - Verifica conexão com banco
 app.get('/health', async (req: Request, res: Response) => {
     try {
