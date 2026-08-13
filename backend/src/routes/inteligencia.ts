@@ -249,7 +249,9 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
 
         // --- Ação recomendada final: regras de "sem venda"/"alto estoque" têm
         // prioridade sobre a ação genérica da matriz ABC×XYZ, por serem mais
-        // específicas ao comportamento real do produto. ---
+        // específicas ao comportamento real do produto. Inclui também a série
+        // dos últimos 30 dias de saída (reaproveitada da série de 90 dias usada
+        // na matriz XYZ) para o gráfico de tendência de demanda. ---
         const produtosComAcaoFinal = produtosComExcesso.map(p => {
             const diasSemVenda = diasSemVendaPorProduto[p.id];
             let acao_recomendada = p.acao_recomendada; // fallback: ação da matriz ABC×XYZ
@@ -264,7 +266,12 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 acao_recomendada = 'Promoção';
             }
 
-            return { ...p, dias_sem_venda: diasSemVenda, acao_recomendada };
+            return {
+                ...p,
+                dias_sem_venda: diasSemVenda,
+                acao_recomendada,
+                serie_demanda_30d: seriesDiarias[p.id]?.slice(-30) || []
+            };
         });
 
         const capitalImobilizadoLista = produtosComExcesso.filter(p => p.situacao_excesso === 'capital_imobilizado');

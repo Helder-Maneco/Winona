@@ -51,6 +51,7 @@ async function init() {
     produtosDetalhe = data.produtos_detalhe || [];
     produtosFiltrados = produtosDetalhe;
     renderTabela();
+    renderDemandaTable(produtosDetalhe);
 
     ligarEventosTabela();
 }
@@ -59,7 +60,6 @@ async function init() {
 function renderMetricas(m) {
     document.getElementById('mValorTotal').textContent = formatKz(m.valor_total_stock);
     document.getElementById('mGiroEstoque').textContent = `${m.giro_estoque_vezes} vezes`;
-    document.getElementById('mDemandaDiaria').textContent = `${m.demanda_diaria_media} un/dia`;
     document.getElementById('mCobertura').textContent = `${m.cobertura_media} dias`;
     document.getElementById('mMargem').textContent = `${m.margem_media}%`;
     document.getElementById('mGmroi').textContent = m.gmroi_medio_loja;
@@ -283,6 +283,44 @@ function badgeAcao(acao) {
     };
     const extra = acao === 'Acompanhar' ? 'style="background:#FEFCE8;color:#B45309"' : '';
     return `<span class="badge ${mapa[acao] || 'badge-gray'}" ${extra}>${acao}</span>`;
+}
+
+// --- Sparkline SVG de uma série de números ---
+function sparklineSVG(serie) {
+    if (!serie || serie.length === 0) return '<span class="table-empty" style="padding:0">Sem dados</span>';
+
+    const w = 160, h = 36, pad = 3;
+    const max = Math.max(...serie, 1);
+    const stepX = (w - pad * 2) / (serie.length - 1 || 1);
+
+    const pontos = serie.map((v, i) => {
+        const x = pad + i * stepX;
+        const y = h - pad - (v / max) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    return `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">
+            <polyline points="${pontos}" stroke="#F97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+    `;
+}
+
+// --- Tabela de tendência de demanda por produto ---
+function renderDemandaTable(produtos) {
+    const tbody = document.getElementById('demandaTableBody');
+
+    if (!produtos || produtos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="2" class="table-empty">Nenhum produto.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = produtos.map(p => `
+        <tr>
+            <td>${p.nome}<br><span style="color:var(--gray-400);font-size:11px">Ref ${p.ume}</span></td>
+            <td>${sparklineSVG(p.serie_demanda_30d)}</td>
+        </tr>
+    `).join('');
 }
 
 // --- Tabela detalhada (busca + filtros + paginação + export) ---
