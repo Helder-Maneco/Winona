@@ -14,10 +14,23 @@ const authLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
 })
+
+// Opções do cookie do token — httpOnly pra JS não conseguir ler (protege contra XSS),
+// secure fora de dev (só viaja em HTTPS), sameSite strict (mitiga CSRF).
+function cookieOptionsToken() {
+    return {
+        httpOnly: true,
+        secure: config.server.env !== 'development',
+        sameSite: 'strict' as const,
+        maxAge: 1000 * 60 * 60 * 24 * 7 // 7 dias — ajusta se o expiresIn do JWT for diferente
+    };
+}
+
 //=====================
 // POST /api/v1/auth/register
+//=====================
 
-router.post('/register', authLimiter,async (req: Request, res: Response): Promise<void> => {
+router.post('/register', authLimiter, async (req: Request, res: Response): Promise<void> => {
     const { nome, email, senha, perfil } = req.body;
 
     if (!nome || !email || !senha || !perfil) {
@@ -63,7 +76,8 @@ router.post('/register', authLimiter,async (req: Request, res: Response): Promis
             jwtOptions
         );
 
-        res.status(201).json({ token, utilizador });
+        res.cookie('token', token, cookieOptionsToken());
+        res.status(201).json({ utilizador, token });
 
     } catch (error) {
         console.error('Erro no register:', error);
@@ -75,7 +89,7 @@ router.post('/register', authLimiter,async (req: Request, res: Response): Promis
 // POST /api/v1/auth/login
 //=====================
 
-router.post('/login', authLimiter,async (req: Request, res: Response): Promise<void> => {
+router.post('/login', authLimiter, async (req: Request, res: Response): Promise<void> => {
     const { email, senha } = req.body;
 
     if (!email || !senha) {
@@ -118,7 +132,8 @@ router.post('/login', authLimiter,async (req: Request, res: Response): Promise<v
         // Nunca devolver a senha na resposta
         const { senha: _, ...utilizadorSemSenha } = utilizador;
 
-        res.json({ token, utilizador: utilizadorSemSenha });
+        res.cookie('token', token, cookieOptionsToken());
+        res.json({ utilizador: utilizadorSemSenha, token });
 
     } catch (error) {
         console.error('Erro no login:', error);
@@ -127,10 +142,23 @@ router.post('/login', authLimiter,async (req: Request, res: Response): Promise<v
 });
 
 //=====================
+// POST /api/v1/auth/logout
+//=====================
+
+router.post('/logout', (_req: Request, res: Response): void => {
+    res.clearCookie('token', {
+        httpOnly: true,
+        secure: config.server.env !== 'development',
+        sameSite: 'strict'
+    });
+    res.json({ mensagem: 'Sessão terminada' });
+});
+
+//=====================
 // GET /api/v1/auth/me
 //=====================
 
-router.get('/me', authLimiter,authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/me', authLimiter, authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const resultado = await pool.query(
             'SELECT id, nome, email, perfil, criado_em FROM usuarios WHERE id = $1',

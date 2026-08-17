@@ -42,7 +42,9 @@ async function apiFetch(path) {
 
 // --- Formata moeda ---
 function formatKz(valor) {
-    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' });
+    // toLocaleString('pt-AO', {currency}) usa espaço não-quebrável (\u00A0) como
+    // separador — troca por espaço normal pra permitir quebra de linha em cards estreitos.
+    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' }).replace(/\u00A0/g, ' ');
 }
 
 // --- Carrega tudo ---

@@ -1,14 +1,10 @@
 // ==============================
 // WINONA STOCK — SIDEBAR
 // ==============================
-
 const token = localStorage.getItem('token');
 const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
-
 if (!token) window.location.href = '/index.html';
-
 const paginaActual = window.location.pathname.split('/').pop();
-
 const links = [
     {
         href: 'dashboard.html',
@@ -30,17 +26,18 @@ const links = [
         label: 'Alertas',
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
     },
-
     {
-    href: 'inteligencia.html',
-    label: 'Inteligência',
-    icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`
-}
-
+        href: 'inteligencia.html',
+        label: 'Inteligência',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`
+    },
+    {
+        href: 'relatorio.html',
+        label: 'Relatório',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`
+    }
 ];
-
 const sidebar = document.getElementById('sidebar');
-
 sidebar.innerHTML = `
     <div class="sidebar-logo">
         <svg width="32" height="32" viewBox="0 0 40 40" fill="none">
@@ -50,7 +47,6 @@ sidebar.innerHTML = `
         </svg>
         <span>Winona Stock</span>
     </div>
-
     <nav class="sidebar-nav">
         ${links.map(l => `
             <a href="/${l.href}" class="nav-item ${paginaActual === l.href ? 'active' : ''}">
@@ -59,7 +55,6 @@ sidebar.innerHTML = `
             </a>
         `).join('')}
     </nav>
-
     <div class="sidebar-footer">
         <div class="user-info">
             <div class="user-avatar" id="userAvatar">
@@ -75,7 +70,6 @@ sidebar.innerHTML = `
         </button>
     </div>
 `;
-
 document.getElementById('logoutBtn').addEventListener('click', () => {
     localStorage.removeItem('token');
     localStorage.removeItem('utilizador');

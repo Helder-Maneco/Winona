@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winona Stock — Relatório Geral</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body class="app-page">
+
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <main class="main-content">
+
+      <header class="page-header">
+        <div>
+          <h1>Relatório Geral</h1>
+          <p>Visão consolidada do desempenho do estoque e recomendações estratégicas.</p>
+        </div>
+      </header>
+
+      <!-- MÉTRICAS -->
+      <section class="metrics-grid-6" style="margin-bottom:24px" id="metricasGrid">
+        <div class="metric-card">
+          <div class="metric-icon blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Receita Total</span>
+            <span class="metric-value" id="mReceita">—</span>
+            <span class="metric-sub" id="mReceitaVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon orange">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">CMV (Custo das Mercadorias)</span>
+            <span class="metric-value" id="mCmv">—</span>
+            <span class="metric-sub" id="mCmvVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Margem Bruta</span>
+            <span class="metric-value" id="mMargemBruta">—</span>
+            <span class="metric-sub" id="mMargemBrutaVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon purple">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Margem Bruta (%)</span>
+            <span class="metric-value" id="mMargemPct">—</span>
+            <span class="metric-sub" id="mMargemPctVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon cyan">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Giro de Estoque</span>
+            <span class="metric-value" id="mGiro">—</span>
+            <span class="metric-sub" id="mGiroVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon green">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Cobertura Média</span>
+            <span class="metric-value" id="mCobertura">—</span>
+            <span class="metric-sub" id="mCoberturaVar">—</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon red">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          </div>
+          <div class="metric-body">
+            <span class="metric-label">Itens em Risco</span>
+            <span class="metric-value" id="mRisco">—</span>
+            <a href="/alertas.html" class="metric-sub" style="color:var(--red-500)">Ver detalhes →</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABC / XYZ -->
+      <div class="matriz-grid-3" style="margin-bottom:16px">
+
+        <div class="section-card">
+          <div class="section-header"><h2>Análise ABC (Valor)</h2></div>
+          <div class="matriz-donut-row">
+            <div class="matriz-donut-box">
+              <canvas id="chartABC"></canvas>
+            </div>
+            <div id="tabelaABC" style="flex:1"></div>
+          </div>
+          <p class="matriz-nota">Baseado no valor de consumo (CMV).</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-header"><h2>Análise XYZ (Variabilidade da Demanda)</h2></div>
+          <div class="matriz-donut-row">
+            <div class="matriz-donut-box">
+              <canvas id="chartXYZ"></canvas>
+            </div>
+            <div id="tabelaXYZ" style="flex:1"></div>
+          </div>
+          <p class="matriz-nota">Baseado na previsibilidade da demanda.</p>
+        </div>
+
+      </div>
+<!-- CATEGORIA / LOJA / TOP 5 -->
+<div class="matriz-grid-3" style="margin-bottom:16px">
+
+  <div class="section-card">
+    <div class="section-header"><h2>Desempenho por Categoria (Receita)</h2></div>
+    <div id="categoriaLista" style="padding:16px 20px"></div>
+    <p class="matriz-nota">Distribuição da receita por categoria de produto.</p>
+  </div>
+
+  <div class="section-card">
+    <div class="section-header"><h2>Desempenho por Loja (Receita)</h2></div>
+    <div style="padding:32px 20px;text-align:center;color:var(--gray-400)">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:8px">
+        <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M14 9h1M14 13h1"/>
+      </svg>
+      <p style="margin:0;font-size:13px">Em breve — disponível quando a gestão multi-loja for activada.</p>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <div class="section-header"><h2>Itens que Mais Contribuem para Receita (Top 5)</h2></div>
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Receita</th>
+            <th>% Receita</th>
+            <th>ABC</th>
+            <th>XYZ</th>
+          </tr>
+        </thead>
+        <tbody id="top5TableBody">
+          <tr><td colspan="5" class="table-empty">A carregar...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+    </main>
+
+    <script type="module" src="/src/sidebar.js"></script>
+    <script type="module" src="/src/relatorio.js"></script>
+  </body>
+</html>

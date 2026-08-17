@@ -249,7 +249,9 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
 
         // --- Ação recomendada final: regras de "sem venda"/"alto estoque" têm
         // prioridade sobre a ação genérica da matriz ABC×XYZ, por serem mais
-        // específicas ao comportamento real do produto. ---
+        // específicas ao comportamento real do produto. Inclui também a série
+        // dos últimos 30 dias de saída (reaproveitada da série de 90 dias usada
+        // na matriz XYZ) para o gráfico de tendência de demanda. ---
         const produtosComAcaoFinal = produtosComExcesso.map(p => {
             const diasSemVenda = diasSemVendaPorProduto[p.id];
             let acao_recomendada = p.acao_recomendada; // fallback: ação da matriz ABC×XYZ
@@ -264,7 +266,12 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 acao_recomendada = 'Promoção';
             }
 
-            return { ...p, dias_sem_venda: diasSemVenda, acao_recomendada };
+            return {
+                ...p,
+                dias_sem_venda: diasSemVenda,
+                acao_recomendada,
+                serie_demanda_30d: seriesDiarias[p.id]?.slice(-30) || []
+            };
         });
 
         const capitalImobilizadoLista = produtosComExcesso.filter(p => p.situacao_excesso === 'capital_imobilizado');
@@ -283,8 +290,12 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
         const giroEstoqueVezes = custoTotalStock > 0 ? (custoVendido90 / custoTotalStock) : 0;
         const margemMedia = receitaTotal90 > 0 ? (lucroBrutoTotalGeral / receitaTotal90) * 100 : 0;
 
-        // Demanda diária = quantidade de saída de produtos nos últimos 90 dias / 90
-        const demandaDiariaMedia = totalSaidas / 90;
+        // Demanda diária: média da demanda diária de CADA produto individualmente
+        // (não é o total de saídas da loja / 90 — é a média das demandas por item),
+        // usando sempre a janela de 90 dias já buscada acima.
+        const demandaDiariaMedia = prods.length > 0
+            ? prods.reduce((acc, p) => acc + (demandaDiariaPorProduto[p.id] || 0), 0) / prods.length
+            : 0;
 
         // --- Curva de demanda (últimos 30 dias) ---
         const ultimos30: Record<string, { entradas: number; saidas: number }> = {};
@@ -403,7 +414,8 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 produtos_em_risco: emBaixo.length,
                 ruptura_prevista: emRuptura.length,
                 excesso_estoque: capitalImobilizadoLista.length + excessoCriticoLista.length,
-                giro_medio: giroMedio
+                giro_medio: giroMedio,
+                demanda_diaria_media: demandaDiariaMedia.toFixed(2)
             },
             indicadores: {
                 capital_parado: capitalParado,
@@ -411,8 +423,7 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 acuracidade_estoque: acuracidadeEstoque !== null ? Number(acuracidadeEstoque).toFixed(1) : null,
                 itens_obsoletos: itensObsoletosLista.length,
                 capital_imobilizado: capitalImobilizadoLista.length,
-                excesso_critico: excessoCriticoLista.length,
-                demanda_diaria_media: demandaDiariaMedia.toFixed(2)
+                excesso_critico: excessoCriticoLista.length
             },
             abc: { A: classeA, B: classeB, C: classeC },
             distribuicao_abc: {

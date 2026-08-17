@@ -32,7 +32,9 @@ async function apiFetch(path) {
 }
 
 function formatKz(valor) {
-    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' });
+    // toLocaleString('pt-AO', {currency}) usa espaço não-quebrável (\u00A0) como
+    // separador — troca por espaço normal pra permitir quebra de linha em cards estreitos.
+    return Number(valor).toLocaleString('pt-AO', { style: 'currency', currency: 'AOA' }).replace(/\u00A0/g, ' ');
 }
 
 async function init() {
@@ -49,6 +51,7 @@ async function init() {
     produtosDetalhe = data.produtos_detalhe || [];
     produtosFiltrados = produtosDetalhe;
     renderTabela();
+    renderDemandaTable(produtosDetalhe);
 
     ligarEventosTabela();
 }
@@ -83,7 +86,6 @@ function renderIndicadores(ind) {
     }
 
     document.getElementById('iObsoletos').textContent = ind.itens_obsoletos;
-    document.getElementById('iDemandaDiaria').textContent = ind.demanda_diaria_media;
 }
 
 // --- Matriz ABC ---
@@ -214,12 +216,17 @@ function renderDistribuicao(dist) {
     const ctx = document.getElementById('chartDistribuicao');
     if (!ctx) return;
 
+    const valoresReais = [dist.A.percentual, dist.B.percentual, dist.C.percentual];
+    // Clampa só quem é > 0 pra um mínimo visível na barra — B fica em 0 de verdade
+    // (não teve nenhum item), mas C (ex: 0.1%) fica visível em vez de sumir na escala.
+    const valoresExibidos = valoresReais.map(v => v > 0 ? Math.max(v, 1.5) : 0);
+
     new Chart(ctx, {
         type: 'bar',
         data: {
             labels: ['A', 'B', 'C'],
             datasets: [{
-                data: [dist.A.percentual, dist.B.percentual, dist.C.percentual],
+                data: valoresExibidos,
                 backgroundColor: ['#F97316', '#EAB308', '#22C55E'],
                 borderRadius: 4,
                 barThickness: 18
@@ -231,7 +238,7 @@ function renderDistribuicao(dist) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.x.toFixed(1)}%` } }
+                tooltip: { callbacks: { label: (ctx) => `${valoresReais[ctx.dataIndex].toFixed(1)}%` } }
             },
             scales: {
                 x: { min: 0, max: 100, grid: { color: '#F3F4F6' }, ticks: { callback: (v) => `${v}%`, font: { size: 10 } } },
@@ -276,6 +283,44 @@ function badgeAcao(acao) {
     };
     const extra = acao === 'Acompanhar' ? 'style="background:#FEFCE8;color:#B45309"' : '';
     return `<span class="badge ${mapa[acao] || 'badge-gray'}" ${extra}>${acao}</span>`;
+}
+
+// --- Sparkline SVG de uma série de números ---
+function sparklineSVG(serie) {
+    if (!serie || serie.length === 0) return '<span class="table-empty" style="padding:0">Sem dados</span>';
+
+    const w = 160, h = 36, pad = 3;
+    const max = Math.max(...serie, 1);
+    const stepX = (w - pad * 2) / (serie.length - 1 || 1);
+
+    const pontos = serie.map((v, i) => {
+        const x = pad + i * stepX;
+        const y = h - pad - (v / max) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    return `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">
+            <polyline points="${pontos}" stroke="#F97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+    `;
+}
+
+// --- Tabela de tendência de demanda por produto ---
+function renderDemandaTable(produtos) {
+    const tbody = document.getElementById('demandaTableBody');
+
+    if (!produtos || produtos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="2" class="table-empty">Nenhum produto.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = produtos.map(p => `
+        <tr>
+            <td>${p.nome}<br><span style="color:var(--gray-400);font-size:11px">Ref ${p.ume}</span></td>
+            <td>${sparklineSVG(p.serie_demanda_30d)}</td>
+        </tr>
+    `).join('');
 }
 
 // --- Tabela detalhada (busca + filtros + paginação + export) ---

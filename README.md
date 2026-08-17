@@ -71,7 +71,10 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 
 ---
 
-> **Mais imagems em breve**
+> **Aba de Relatorios**
+![relatorio](media/rela.png)
+---
+> **Mais imagens em breve**
 ---
 ## 🛠️ Stack Tecnológica (Fatos e Física)
 

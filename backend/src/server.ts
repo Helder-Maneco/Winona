@@ -1,5 +1,6 @@
 import express, {Application, Request, Response, NextFunction} from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import config from './config/env';
 import pool from './config/dataconnection';
 import authRoutes from './routes/auth';
@@ -10,6 +11,7 @@ import lojasRoutes from './routes/lojas';
 import rateLimit from 'express-rate-limit';
 import inteligenciaRoutes from './routes/inteligencia';
 import alertasRoutes from './routes/alertas';
+import relatoriosRoutes from './routes/relatorios';
 
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -31,6 +33,7 @@ app.use(cors({
     credentials: true
 }));
 app.use(globalLimiter);
+app.use(cookieParser());
 
 // Body Parser - Lê JSON das requisições
 app.use(express.json());
@@ -69,6 +72,7 @@ app.use('/api/v1/armazens', lojasRoutes);
 app.use('/api/v1/categorias', categoriasRoutes);
 app.use('/api/v1/inteligencia', inteligenciaRoutes);
 app.use('/api/alertas', alertasRoutes);
+app.use('/api/v1/relatorios', relatoriosRoutes);
 // Health check - Verifica conexão com banco
 app.get('/health', async (req: Request, res: Response) => {
     try {
@@ -102,7 +106,7 @@ app.use((req: Request, res: Response) => {
 
 // Manipulador de erros global
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-    console.error('❌ Erro:', err);
+    console.error(' Erro:', err);
     res.status(500).json({
         error: 'Erro interno do servidor',
         message: config.server.env === 'development' ? err.message : 'Erro desconhecido'
