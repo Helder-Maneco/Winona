@@ -47,18 +47,9 @@ async function init() {
     renderMetricas(data.metricas);
     renderMatrizABC(data.distribuicao_abc);
     renderMatrizXYZ(data.matriz_xyz);
-}
-async function init() {
-    const data = await apiFetch('/api/v1/relatorios/geral');
-    if (!data) return;
-
-    renderMetricas(data.metricas);
-    renderMatrizABC(data.distribuicao_abc);
-    renderMatrizXYZ(data.matriz_xyz);
     renderCategoria(data.desempenho_categoria);
     renderTop5(data.top5_produtos);
 }
-
 function renderMetricas(m) {
     document.getElementById('mReceita').textContent = formatKz(m.receita_total.valor);
     document.getElementById('mReceitaVar').innerHTML = formatVariacao(m.receita_total.variacao_pct);
