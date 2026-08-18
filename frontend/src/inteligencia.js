@@ -51,7 +51,7 @@ async function init() {
     produtosDetalhe = data.produtos_detalhe || [];
     produtosFiltrados = produtosDetalhe;
     renderTabela();
-    renderDemandaTable(produtosDetalhe);
+    renderDemandaLista(produtosDetalhe);
 
     ligarEventosTabela();
 }
@@ -285,42 +285,53 @@ function badgeAcao(acao) {
     return `<span class="badge ${mapa[acao] || 'badge-gray'}" ${extra}>${acao}</span>`;
 }
 
-// --- Sparkline SVG de uma série de números ---
-function sparklineSVG(serie) {
-    if (!serie || serie.length === 0) return '<span class="table-empty" style="padding:0">Sem dados</span>';
+// --- Percentagem de variação da demanda (últimos 30 dias) ---
+// Compara a 2ª metade do período com a 1ª metade: se a demanda está a subir
+// ou a descer nos últimos 15 dias em relação aos 15 anteriores.
+function demandaPercentual(serie) {
+    if (!serie || serie.length < 2) {
+        return { texto: '—', classe: '' };
+    }
 
-    const w = 160, h = 36, pad = 3;
-    const max = Math.max(...serie, 1);
-    const stepX = (w - pad * 2) / (serie.length - 1 || 1);
+    const meio = Math.floor(serie.length / 2);
+    const primeiraMetade = serie.slice(0, meio);
+    const segundaMetade = serie.slice(meio);
 
-    const pontos = serie.map((v, i) => {
-        const x = pad + i * stepX;
-        const y = h - pad - (v / max) * (h - pad * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
+    const somaPrimeira = primeiraMetade.reduce((a, b) => a + b, 0);
+    const somaSegunda = segundaMetade.reduce((a, b) => a + b, 0);
 
-    return `
-        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">
-            <polyline points="${pontos}" stroke="#F97316" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
-    `;
+    if (somaPrimeira === 0 && somaSegunda === 0) {
+        return { texto: '0%', classe: '' };
+    }
+    if (somaPrimeira === 0) {
+        return { texto: '+100%', classe: 'demanda-subida' };
+    }
+
+    const variacao = ((somaSegunda - somaPrimeira) / somaPrimeira) * 100;
+    const sinal = variacao > 0 ? '+' : '';
+    const classe = variacao > 0 ? 'demanda-subida' : variacao < 0 ? 'demanda-descida' : '';
+
+    return { texto: `${sinal}${variacao.toFixed(0)}%`, classe };
 }
 
-// --- Tabela de tendência de demanda por produto ---
-function renderDemandaTable(produtos) {
-    const tbody = document.getElementById('demandaTableBody');
+// --- Card horizontal de Tendência de Demanda por Produto ---
+function renderDemandaLista(produtos) {
+    const container = document.getElementById('demandaLista');
 
     if (!produtos || produtos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="2" class="table-empty">Nenhum produto.</td></tr>`;
+        container.innerHTML = `<div class="demanda-linha"><span class="demanda-nome">Nenhum produto.</span></div>`;
         return;
     }
 
-    tbody.innerHTML = produtos.map(p => `
-        <tr>
-            <td>${p.nome}<br><span style="color:var(--gray-400);font-size:11px">Ref ${p.ume}</span></td>
-            <td>${sparklineSVG(p.serie_demanda_30d)}</td>
-        </tr>
-    `).join('');
+    container.innerHTML = produtos.map(p => {
+        const demanda = demandaPercentual(p.serie_demanda_30d);
+        return `
+            <div class="demanda-linha">
+                <span class="demanda-nome">${p.nome}</span>
+                <span class="demanda-pct ${demanda.classe}">${demanda.texto}</span>
+            </div>
+        `;
+    }).join('');
 }
 
 // --- Tabela detalhada (busca + filtros + paginação + export) ---

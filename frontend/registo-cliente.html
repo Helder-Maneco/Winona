@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winona Stock — Criar Conta</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+      .form-footer a {
+        color: #2563EB;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .form-footer a:hover {
+        text-decoration: underline;
+      }
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: #6B7280;
+        text-decoration: none;
+        margin-bottom: 20px;
+      }
+      .back-link:hover {
+        color: #2563EB;
+      }
+    </style>
+  </head>
+  <body class="login-page">
+    <div class="login-split">
+      <!-- Lado esquerdo — identidade (igual ao login) -->
+      <div class="login-brand">
+        <div class="login-brand-inner">
+          <div class="brand-logo">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#2563EB"/>
+              <path d="M10 28L20 12L30 28H10Z" fill="white" fill-opacity="0.9"/>
+              <rect x="15" y="22" width="10" height="6" fill="#2563EB"/>
+            </svg>
+            <span>Winona Stock</span>
+          </div>
+          <div class="brand-copy">
+            <h1>Gestão de estoque<br/>simples e precisa.</h1>
+            <p>Controle entradas, saídas e inventário<br/>em tempo real.</p>
+          </div>
+          <div class="brand-stats">
+            <div class="stat">
+              <span class="stat-value">100%</span>
+              <span class="stat-label">Rastreável</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
+              <span class="stat-value">3</span>
+              <span class="stat-label">Níveis de acesso</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
+              <span class="stat-value">∞</span>
+              <span class="stat-label">Produtos</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lado direito — formulário de registo de cliente -->
+      <div class="login-form-side">
+        <div class="login-form-container">
+          <a href="/escolha-perfil.html" class="back-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            Voltar
+          </a>
+
+          <div class="form-header">
+            <h2>Criar conta de cliente</h2>
+            <p>Preencha os seus dados para continuar</p>
+          </div>
+
+          <form id="registoClienteForm" novalidate>
+            <div class="field-group">
+              <label for="nome">Nome</label>
+              <input type="text" id="nome" name="nome" placeholder="Nome completo" autocomplete="name" required />
+              <span class="field-error" id="nomeError"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="email">Email</label>
+              <input type="email" id="email" name="email" placeholder="voce@email.com" autocomplete="email" required />
+              <span class="field-error" id="emailError"></span>
+            </div>
+
+            <div class="field-group">
+              <label for="senha">Senha</label>
+              <div class="input-password">
+                <input type="password" id="senha" name="senha" placeholder="••••••••" autocomplete="new-password" required />
+                <button type="button" class="toggle-password" id="toggleSenha" aria-label="Mostrar senha">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+              <span class="field-error" id="senhaError"></span>
+            </div>
+
+            <div id="formError" class="form-error hidden"></div>
+
+            <button type="submit" class="btn-primary" id="submitBtn">
+              <span id="btnText">Criar conta</span>
+              <span id="btnLoader" class="btn-loader hidden"></span>
+            </button>
+          </form>
+
+          <p class="form-footer">
+            Já tem conta? <a href="/index.html">Entrar</a>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      const form = document.getElementById('registoClienteForm');
+      const submitBtn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('btnText');
+      const btnLoader = document.getElementById('btnLoader');
+      const formError = document.getElementById('formError');
+
+      document.getElementById('toggleSenha').addEventListener('click', () => {
+        const input = document.getElementById('senha');
+        input.type = input.type === 'password' ? 'text' : 'password';
+      });
+
+      function limparErros() {
+        formError.classList.add('hidden');
+        formError.textContent = '';
+        document.querySelectorAll('.field-error').forEach(el => el.textContent = '');
+      }
+
+      function definirCarregando(carregando) {
+        submitBtn.disabled = carregando;
+        btnText.classList.toggle('hidden', carregando);
+        btnLoader.classList.toggle('hidden', !carregando);
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        limparErros();
+
+        const payload = {
+          nome: document.getElementById('nome').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          senha: document.getElementById('senha').value,
+        };
+
+        definirCarregando(true);
+
+        try {
+          const resposta = await fetch('/api/v1/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(payload)
+          });
+
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            formError.textContent = dados.error || 'Não foi possível criar a conta.';
+            formError.classList.remove('hidden');
+            definirCarregando(false);
+            return;
+          }
+
+          window.location.href = '/dashboard.html';
+
+        } catch (err) {
+          console.error('Erro no registo de cliente:', err);
+          formError.textContent = 'Erro de ligação. Tente novamente.';
+          formError.classList.remove('hidden');
+          definirCarregando(false);
+        }
+      });
+    </script>
+  </body>
+</html>
