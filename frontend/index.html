@@ -6,11 +6,21 @@
     <title>Winona Stock — Acesso</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="/src/style.css">
+    <style>
+      /* style.css ainda não tem regra para links dentro de form-footer
+         (antes só havia texto de copyright, sem link) */
+      .form-footer a {
+        color: #2563EB;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .form-footer a:hover {
+        text-decoration: underline;
+      }
+    </style>
   </head>
   <body class="login-page">
-
     <div class="login-split">
-
       <!-- Lado esquerdo — identidade -->
       <div class="login-brand">
         <div class="login-brand-inner">
@@ -22,12 +32,10 @@
             </svg>
             <span>Winona Stock</span>
           </div>
-
           <div class="brand-copy">
             <h1>Gestão de estoque<br/>simples e precisa.</h1>
             <p>Controle entradas, saídas e inventário<br/>em tempo real.</p>
           </div>
-
           <div class="brand-stats">
             <div class="stat">
               <span class="stat-value">100%</span>
@@ -46,18 +54,14 @@
           </div>
         </div>
       </div>
-
       <!-- Lado direito — formulário -->
       <div class="login-form-side">
         <div class="login-form-container">
-
           <div class="form-header">
             <h2>Entrar na conta</h2>
             <p>Introduza as suas credenciais para continuar</p>
           </div>
-
           <form id="loginForm" novalidate>
-
             <div class="field-group">
               <label for="email">Email</label>
               <input
@@ -70,7 +74,6 @@
               />
               <span class="field-error" id="emailError"></span>
             </div>
-
             <div class="field-group">
               <label for="senha">Senha</label>
               <div class="input-password">
@@ -91,25 +94,21 @@
               </div>
               <span class="field-error" id="senhaError"></span>
             </div>
-
             <div id="formError" class="form-error hidden"></div>
-
             <button type="submit" class="btn-primary" id="submitBtn">
               <span id="btnText">Entrar</span>
               <span id="btnLoader" class="btn-loader hidden"></span>
             </button>
-
           </form>
-
+          <p class="form-footer">
+            Ainda não tem conta? <a href="/escolha-perfil.html">Criar conta</a>
+          </p>
           <p class="form-footer">
             Winona Stock &copy; 2025 &mdash; Acesso restrito
           </p>
-
         </div>
       </div>
-
     </div>
-
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

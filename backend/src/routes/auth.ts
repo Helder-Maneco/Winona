@@ -26,55 +26,47 @@ function cookieOptionsToken() {
     };
 }
 
+function assinarToken(utilizador: { id: number; email: string; perfil: string; armazem_id: number | null }) {
+    const jwtOptions: SignOptions = { expiresIn: config.jwt.expiresIn as SignOptions['expiresIn'] };
+    return jwt.sign(
+        { id: utilizador.id, email: utilizador.email, perfil: utilizador.perfil, armazem_id: utilizador.armazem_id },
+        config.jwt.secret,
+        jwtOptions
+    );
+}
+
 //=====================
 // POST /api/v1/auth/register
+// Só para clientes — conta simples, sem loja associada.
+// Para gestores (que criam loja), usar /register-loja.
 //=====================
 
 router.post('/register', authLimiter, async (req: Request, res: Response): Promise<void> => {
-    const { nome, email, senha, perfil } = req.body;
+    const { nome, email, senha } = req.body;
 
-    if (!nome || !email || !senha || !perfil) {
+    if (!nome || !email || !senha) {
         res.status(400).json({ error: 'Todos os campos são obrigatórios' });
         return;
     }
 
-    const perfisValidos = ['admin', 'gestor', 'operador', 'cliente'];
-    if (!perfisValidos.includes(perfil)) {
-        res.status(400).json({ error: 'Perfil inválido' });
-        return;
-    }
-
     try {
-        // Verifica se email já existe
-        const existente = await pool.query(
-            'SELECT id FROM usuarios WHERE email = $1',
-            [email]
-        );
-
+        const existente = await pool.query('SELECT id FROM usuarios WHERE email = $1', [email]);
         if (existente.rows.length > 0) {
             res.status(409).json({ error: 'Email já registado' });
             return;
         }
 
-        // Hash da senha
         const senhaHash = await bcrypt.hash(senha, 10);
 
-        // Insere utilizador
         const resultado = await pool.query(
-            `INSERT INTO usuarios (nome, email, senha, perfil)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, nome, email, perfil, criado_em`,
-            [nome, email, senhaHash, perfil]
+            `INSERT INTO usuarios (nome, email, senha, perfil, armazem_id)
+             VALUES ($1, $2, $3, 'cliente', NULL)
+             RETURNING id, nome, email, perfil, armazem_id, criado_em`,
+            [nome, email, senhaHash]
         );
 
         const utilizador = resultado.rows[0];
-
-        const jwtOptions: SignOptions = { expiresIn: config.jwt.expiresIn as SignOptions['expiresIn'] };
-        const token = jwt.sign(
-            { id: utilizador.id, email: utilizador.email, perfil: utilizador.perfil },
-            config.jwt.secret,
-            jwtOptions
-        );
+        const token = assinarToken(utilizador);
 
         res.cookie('token', token, cookieOptionsToken());
         res.status(201).json({ utilizador, token });
@@ -82,6 +74,72 @@ router.post('/register', authLimiter, async (req: Request, res: Response): Promi
     } catch (error) {
         console.error('Erro no register:', error);
         res.status(500).json({ error: 'Erro interno do servidor' });
+    }
+});
+
+//=====================
+// POST /api/v1/auth/register-loja
+// Cria a loja (armazens) e o utilizador gestor associado a ela,
+// numa única transacção. Só usado no fluxo "Gestor" do ecrã "Quem é você".
+//=====================
+
+router.post('/register-loja', authLimiter, async (req: Request, res: Response): Promise<void> => {
+    const { nome, email, senha, armazem } = req.body;
+
+    if (!nome || !email || !senha) {
+        res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
+        return;
+    }
+
+    if (!armazem || !armazem.nome || !armazem.nif || !armazem.tipo_loja || !armazem.endereco || !armazem.nome_dono) {
+        res.status(400).json({ error: 'Todos os dados da loja são obrigatórios' });
+        return;
+    }
+
+    const cliente = await pool.connect();
+
+    try {
+        const existente = await cliente.query('SELECT id FROM usuarios WHERE email = $1', [email]);
+        if (existente.rows.length > 0) {
+            res.status(409).json({ error: 'Email já registado' });
+            return;
+        }
+
+        await cliente.query('BEGIN');
+
+        // 1. Cria a loja
+        const resultadoLoja = await cliente.query(
+            `INSERT INTO armazens (nome, endereco, tipo_loja, nif, nome_dono)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id`,
+            [armazem.nome, armazem.endereco, armazem.tipo_loja, armazem.nif, armazem.nome_dono]
+        );
+        const armazemId = resultadoLoja.rows[0].id;
+
+        // 2. Cria o utilizador gestor, já associado à loja recém-criada
+        const senhaHash = await bcrypt.hash(senha, 10);
+
+        const resultadoUtilizador = await cliente.query(
+            `INSERT INTO usuarios (nome, email, senha, perfil, armazem_id)
+             VALUES ($1, $2, $3, 'gestor', $4)
+             RETURNING id, nome, email, perfil, armazem_id, criado_em`,
+            [nome, email, senhaHash, armazemId]
+        );
+
+        await cliente.query('COMMIT');
+
+        const utilizador = resultadoUtilizador.rows[0];
+        const token = assinarToken(utilizador);
+
+        res.cookie('token', token, cookieOptionsToken());
+        res.status(201).json({ utilizador, token });
+
+    } catch (error) {
+        await cliente.query('ROLLBACK');
+        console.error('Erro no register-loja:', error);
+        res.status(500).json({ error: 'Erro interno do servidor' });
+    } finally {
+        cliente.release();
     }
 });
 
@@ -99,7 +157,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response): Promise<
 
     try {
         const resultado = await pool.query(
-            'SELECT id, nome, email, senha, perfil, ativo FROM usuarios WHERE email = $1',
+            'SELECT id, nome, email, senha, perfil, armazem_id, ativo FROM usuarios WHERE email = $1',
             [email]
         );
 
@@ -122,12 +180,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response): Promise<
             return;
         }
 
-        const jwtOptions: SignOptions = { expiresIn: config.jwt.expiresIn as SignOptions['expiresIn'] };
-        const token = jwt.sign(
-            { id: utilizador.id, email: utilizador.email, perfil: utilizador.perfil },
-            config.jwt.secret,
-            jwtOptions
-        );
+        const token = assinarToken(utilizador);
 
         // Nunca devolver a senha na resposta
         const { senha: _, ...utilizadorSemSenha } = utilizador;
@@ -161,7 +214,7 @@ router.post('/logout', (_req: Request, res: Response): void => {
 router.get('/me', authLimiter, authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const resultado = await pool.query(
-            'SELECT id, nome, email, perfil, criado_em FROM usuarios WHERE id = $1',
+            'SELECT id, nome, email, perfil, armazem_id, criado_em FROM usuarios WHERE id = $1',
             [req.user!.id]
         );
 
