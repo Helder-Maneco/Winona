@@ -81,7 +81,7 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 //=====================
 
 router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Response): Promise<void> => {
-    const { nome, localizacao } = req.body;
+    const { nome, localizacao, endereco, tipo_loja, nif, nome_dono } = req.body;
 
     if (!nome) {
         res.status(400).json({ error: 'Nome é obrigatório' });
@@ -100,8 +100,9 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
         }
 
         const resultado = await pool.query(
-            'INSERT INTO armazens (nome, localizacao) VALUES ($1, $2) RETURNING *',
-            [nome, localizacao ?? null]
+            `INSERT INTO armazens (nome, localizacao, endereco, tipo_loja, nif, nome_dono)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+            [nome, localizacao ?? null, endereco ?? null, tipo_loja ?? null, nif ?? null, nome_dono ?? null]
         );
 
         res.status(201).json(resultado.rows[0]);
@@ -117,16 +118,20 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
 
 router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
-    const { nome, localizacao } = req.body;
+    const { nome, localizacao, endereco, tipo_loja, nif, nome_dono } = req.body;
 
     try {
         const resultado = await pool.query(`
             UPDATE armazens SET
                 nome        = COALESCE($1, nome),
-                localizacao = COALESCE($2, localizacao)
-            WHERE id = $3
+                localizacao = COALESCE($2, localizacao),
+                endereco    = COALESCE($3, endereco),
+                tipo_loja   = COALESCE($4, tipo_loja),
+                nif         = COALESCE($5, nif),
+                nome_dono   = COALESCE($6, nome_dono)
+            WHERE id = $7
             RETURNING *`,
-            [nome, localizacao, id]
+            [nome, localizacao, endereco, tipo_loja, nif, nome_dono, id]
         );
 
         if (resultado.rows.length === 0) {

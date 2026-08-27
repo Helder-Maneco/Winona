@@ -123,6 +123,8 @@
     </div>
 
     <script type="module">
+      import { API_URL } from './src/config.js';
+
       const form = document.getElementById('registoClienteForm');
       const submitBtn = document.getElementById('submitBtn');
       const btnText = document.getElementById('btnText');
@@ -159,10 +161,9 @@
         definirCarregando(true);
 
         try {
-          const resposta = await fetch('/api/v1/auth/register', {
+          const resposta = await fetch(`${API_URL}/api/v1/auth/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
             body: JSON.stringify(payload)
           });
 
@@ -174,6 +175,11 @@
             definirCarregando(false);
             return;
           }
+
+          // Guarda token e utilizador em localStorage — é isso que o resto
+          // da app (dashboard.js, sidebar.js) usa para autenticar os pedidos.
+          localStorage.setItem('token', dados.token);
+          localStorage.setItem('utilizador', JSON.stringify(dados.utilizador));
 
           window.location.href = '/dashboard.html';
 
