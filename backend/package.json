@@ -14,8 +14,8 @@
     "stock",
     "management"
   ],
-  "author": "Flix Codes",
-  "license": "ISC",
+  "author": "Helder Maneco",
+  "license": "ISC MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",

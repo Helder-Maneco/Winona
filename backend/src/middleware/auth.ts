@@ -8,6 +8,7 @@ export interface AuthRequest extends Request {
         id: number;
         email: string;
         perfil: string;
+        armazem_id: number | null;
     };
 }
 

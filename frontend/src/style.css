@@ -505,6 +505,16 @@ body.login-page {
   color: var(--gray-400);
 }
 
+.form-footer a {
+  color: var(--blue-600);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.form-footer a:hover {
+  text-decoration: underline;
+}
+
 /* ==============================
    RESPONSIVO
 ============================== */
