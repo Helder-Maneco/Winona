@@ -18,7 +18,10 @@ const toggleBtn  = document.getElementById('toggleSenha');
 
 // --- Redireciona se já tem sessão ---
 if (localStorage.getItem('token')) {
-    window.location.href = '/dashboard.html';
+    const utilizadorGuardado = JSON.parse(localStorage.getItem('utilizador') || '{}');
+    window.location.href = utilizadorGuardado.perfil === 'pendente'
+        ? '/aguardando.html'
+        : '/dashboard.html';
 }
 
 // --- Toggle mostrar/ocultar senha ---
@@ -109,8 +112,10 @@ form.addEventListener('submit', async (e) => {
         localStorage.setItem('token', data.token);
         localStorage.setItem('utilizador', JSON.stringify(data.utilizador));
 
-        // Redireciona para o dashboard
-        window.location.href = '/dashboard.html';
+        // Redireciona conforme o perfil — pendente ainda não tem loja
+        window.location.href = data.utilizador.perfil === 'pendente'
+            ? '/aguardando.html'
+            : '/dashboard.html';
 
     } catch {
         mostrarErro('Sem ligação ao servidor. Verifique a sua conexão.');

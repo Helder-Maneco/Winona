@@ -60,7 +60,7 @@
       <!-- Lado direito — formulário de registo de cliente -->
       <div class="login-form-side">
         <div class="login-form-container">
-          <a href="/escolha-perfil.html" class="back-link">
+          <a href="/index.html" class="back-link">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M19 12H5M12 19l-7-7 7-7"/>
             </svg>
@@ -68,7 +68,7 @@
           </a>
 
           <div class="form-header">
-            <h2>Criar conta de cliente</h2>
+            <h2>Criar conta</h2>
             <p>Preencha os seus dados para continuar</p>
           </div>
 
@@ -173,7 +173,10 @@
           localStorage.setItem('token', dados.token);
           localStorage.setItem('utilizador', JSON.stringify(dados.utilizador));
 
-          window.location.href = '/dashboard.html';
+          // Quem se regista fica sempre 'pendente' (sem loja) até o admin
+          // o atribuir como gestor — por isso vai para o ecrã de espera,
+          // nunca directo para o dashboard.
+          window.location.href = '/aguardando.html';
 
         } catch (err) {
           console.error('Erro no registo de cliente:', err);

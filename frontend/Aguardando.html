@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winona Stock — A aguardar atribuição</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/src/style.css">
+    <style>
+      .aguardando-container {
+        max-width: 420px;
+        text-align: center;
+      }
+      .aguardando-icone {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: #FEF3C7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 24px;
+      }
+      .aguardando-container h2 {
+        margin-bottom: 8px;
+      }
+      .aguardando-container p {
+        color: #6B7280;
+        margin-bottom: 32px;
+        line-height: 1.5;
+      }
+      .aguardando-acoes {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+    </style>
+  </head>
+  <body class="login-page">
+    <div class="login-split">
+      <!-- Lado esquerdo — identidade (igual ao login) -->
+      <div class="login-brand">
+        <div class="login-brand-inner">
+          <div class="brand-logo">
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="10" fill="#2563EB"/>
+              <path d="M10 28L20 12L30 28H10Z" fill="white" fill-opacity="0.9"/>
+              <rect x="15" y="22" width="10" height="6" fill="#2563EB"/>
+            </svg>
+            <span>Winona Stock</span>
+          </div>
+          <div class="brand-copy">
+            <h1>Gestão de estoque<br/>simples e precisa.</h1>
+            <p>Controle entradas, saídas e inventário<br/>em tempo real.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lado direito — mensagem de espera -->
+      <div class="login-form-side">
+        <div class="login-form-container aguardando-container">
+          <div class="aguardando-icone">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+
+          <h2>A aguardar atribuição</h2>
+          <p>
+            A tua conta foi criada com sucesso. Falta só o administrador
+            atribuir-te a uma loja — assim que isso acontecer, vais poder
+            entrar normalmente.
+          </p>
+
+          <div id="formError" class="form-error hidden"></div>
+
+          <div class="aguardando-acoes">
+            <button type="button" class="btn-primary" id="verificarBtn">
+              <span id="btnText">Verificar novamente</span>
+              <span id="btnLoader" class="btn-loader hidden"></span>
+            </button>
+            <button type="button" class="btn-secondary" id="logoutBtn">Sair</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { API_URL } from './src/config.js';
+
+      const token = localStorage.getItem('token');
+      if (!token) window.location.href = '/index.html';
+
+      const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
+      // Se por algum motivo já não estiver pendente (ex: aberto numa aba
+      // antiga depois do admin atribuir loja noutro sítio), manda já para o dashboard.
+      if (utilizador.perfil && utilizador.perfil !== 'pendente') {
+        window.location.href = '/dashboard.html';
+      }
+
+      const verificarBtn = document.getElementById('verificarBtn');
+      const btnText = document.getElementById('btnText');
+      const btnLoader = document.getElementById('btnLoader');
+      const formError = document.getElementById('formError');
+
+      function definirCarregando(carregando) {
+        verificarBtn.disabled = carregando;
+        btnText.classList.toggle('hidden', carregando);
+        btnLoader.classList.toggle('hidden', !carregando);
+      }
+
+      verificarBtn.addEventListener('click', async () => {
+        definirCarregando(true);
+        formError.classList.add('hidden');
+
+        try {
+          const resposta = await fetch(`${API_URL}/api/v1/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const dados = await resposta.json();
+
+          if (!resposta.ok) {
+            formError.textContent = dados.error || 'Não foi possível verificar. Tente novamente.';
+            formError.classList.remove('hidden');
+            definirCarregando(false);
+            return;
+          }
+
+          localStorage.setItem('utilizador', JSON.stringify(dados));
+
+          if (dados.perfil === 'pendente') {
+            formError.textContent = 'Ainda sem loja atribuída. Tenta mais tarde.';
+            formError.classList.remove('hidden');
+            definirCarregando(false);
+          } else {
+            window.location.href = '/dashboard.html';
+          }
+        } catch (err) {
+          console.error('Erro ao verificar estado:', err);
+          formError.textContent = 'Erro de ligação. Tente novamente.';
+          formError.classList.remove('hidden');
+          definirCarregando(false);
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('utilizador');
+        window.location.href = '/index.html';
+      });
+    </script>
+  </body>
+</html>

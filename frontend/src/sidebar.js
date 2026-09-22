@@ -4,6 +4,7 @@
 const token = localStorage.getItem('token');
 const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
 if (!token) window.location.href = '/index.html';
+if (utilizador.perfil === 'pendente') window.location.href = '/aguardando.html';
 const paginaActual = window.location.pathname.split('/').pop();
 const links = [
     {
@@ -37,6 +38,13 @@ const links = [
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`
     }
 ];
+if (utilizador.perfil === 'admin') {
+    links.splice(1, 0, {
+        href: 'lojas.html',
+        label: 'Lojas',
+        icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>`
+    });
+}
 const sidebar = document.getElementById('sidebar');
 sidebar.innerHTML = `
     <div class="sidebar-logo">

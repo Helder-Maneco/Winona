@@ -505,6 +505,11 @@ body.login-page {
   color: var(--gray-400);
 }
 
+.text-muted {
+  color: var(--gray-400);
+  font-size: 12px;
+}
+
 .form-footer a {
   color: var(--blue-600);
   font-weight: 600;

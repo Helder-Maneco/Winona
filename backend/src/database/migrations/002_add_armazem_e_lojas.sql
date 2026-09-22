@@ -2,9 +2,8 @@
 -- Migração 002: suporte a Gestor de Loja (auto-registo) e dados
 -- completos da loja.
 --
--- Motivo: o novo fluxo de registo (routes/auth.ts → /register-loja)
--- permite que um utilizador crie a própria loja e fique associado a
--- ela como gestor. Isto exige:
+-- Motivo: o fluxo de registo com criação de loja (routes/auth.ts →
+-- /register-loja, entretanto removido — ver migração 003) exigia:
 --   1. usuarios.armazem_id — liga um utilizador (gestor/operador) à
 --      loja onde trabalha. Fica NULL para admin (vê todas as lojas)
 --      e para cliente (associação feita à parte, numa fase futura).

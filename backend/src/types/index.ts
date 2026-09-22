@@ -8,7 +8,7 @@ export interface Usuario {
   nome: string;
   email: string;
   senha: string;
-  perfil: 'admin' | 'gestor' | 'operador' | 'cliente'; // ← Faltava 'admin'
+  perfil: 'admin' | 'gestor' | 'operador' | 'cliente' | 'pendente'; // ← 'cliente' fica só por compatibilidade com registos antigos; novos registos usam 'pendente'
   ativo: boolean;
   criado_em: Date;
   atualizado_em: Date; 
@@ -112,5 +112,5 @@ export type Permissoes = {
 export interface JWTPayload {
   usuario_id: number;
   email: string;
-  perfil: 'admin' | 'gestor' | 'operador' | 'cliente';
+  perfil: 'admin' | 'gestor' | 'operador' | 'cliente' | 'pendente';
 }
