@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Winona Stock — Lojas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body class="app-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <!-- CONTEÚDO -->
+    <main class="main-content">
+
+      <header class="page-header">
+        <div>
+          <h1>Lojas</h1>
+          <p>Cria lojas e atribui utilizadores pendentes como gestores.</p>
+        </div>
+        <button class="btn-primary" id="btnNovaLoja">+ Nova Loja</button>
+      </header>
+
+      <div class="section-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Tipo</th>
+              <th>Endereço</th>
+              <th>Gestor</th>
+              <th>Produtos</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="lojasTableBody">
+            <tr><td colspan="6" class="table-empty">A carregar...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </main>
+
+    <!-- MODAL NOVA/EDITAR LOJA -->
+    <div class="modal-overlay hidden" id="modalOverlay">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 id="modalTitle">Nova Loja</h3>
+          <button class="modal-close" id="modalClose">&times;</button>
+        </div>
+        <div class="modal-body">
+          <form id="lojaForm" novalidate>
+            <input type="hidden" id="lojaId" />
+
+            <div class="form-grid">
+              <div class="field-group">
+                <label>Nome *</label>
+                <input type="text" id="fNome" placeholder="Nome da loja" />
+                <span class="field-error" id="fNomeError"></span>
+              </div>
+              <div class="field-group">
+                <label>Tipo de loja</label>
+                <input type="text" id="fTipoLoja" placeholder="ex: Supermercado" />
+              </div>
+              <div class="field-group">
+                <label>NIF</label>
+                <input type="text" id="fNif" placeholder="NIF da loja" />
+              </div>
+              <div class="field-group">
+                <label>Nome do dono</label>
+                <input type="text" id="fNomeDono" placeholder="Nome do proprietário" />
+              </div>
+              <div class="field-group">
+                <label>Localização</label>
+                <input type="text" id="fLocalizacao" placeholder="Cidade / bairro" />
+              </div>
+              <div class="field-group">
+                <label>Endereço</label>
+                <input type="text" id="fEndereco" placeholder="Endereço completo" />
+              </div>
+              <div class="field-group">
+                <label>Gestor</label>
+                <select id="fGestor" class="filter-select" style="width:100%">
+                  <option value="">— nenhum —</option>
+                </select>
+                <span class="field-hint" id="fGestorHint"></span>
+              </div>
+            </div>
+
+            <div id="formError" class="form-error hidden"></div>
+
+            <div class="modal-actions">
+              <button type="button" class="btn-secondary" id="btnCancelar">Cancelar</button>
+              <button type="submit" class="btn-primary btn-sm" id="btnSalvar">Salvar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/sidebar.js"></script>
+    <script type="module" src="/src/lojas.js"></script>
+  </body>
+</html>
