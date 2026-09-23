@@ -17,7 +17,7 @@ Winona não é apenas um sistema de gestão de estoque; é uma **plataforma de i
 ## 🏗️ Arquitetura de Camadas
 A plataforma opera sob uma estrutura de quatro camadas fundamentais, garantindo escalabilidade e robustez de nível industrial.
 
-### 📱 Camada de Utilizador (Omnichannel)
+### 📱 Camada de Utilizador
 Interface minimalista projetada para alta performance, adaptando-se às necessidades do operador:
 *   **💻 Desktop:** Central de comando para gestão administrativa e configurações profundas.
 *   **📟 Tablet:** Otimizado para agilidade operacional no chão de loja e auditorias rápidas.
@@ -36,7 +36,7 @@ O ecossistema Winona é dividido em unidades funcionais de alta especialização
 
 ---
 
-## 🧠 Inteligência Winona (O Diferencial Científico)
+## 🧠 Inteligência Winona (O Diferencial)
 Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O motor de análise preditiva gera alertas críticos:
 
 *   ⚠️ **Previsão de Ruptura:** Detecta quando um item esgotará com base no histórico de consumo.
@@ -81,12 +81,11 @@ Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O m
 *   **Core:** `Node.js` + `TypeScript`
 *   **Frontend:** `Vite` + `JavaScript`
 *   **Database:** `PostgreSQL`
-*   **Environment:** `Arch Linux`
 
 ---
 
 ## 🚀 Como rodar o Laboratório
-```bash
+```zsh
 # 1. Clone o repositório
 git clone [https://github.com/Helder-Maneco/Winona.git](https://github.com/Helder-Maneco/Winona.git)
 
