@@ -8,7 +8,7 @@ import produtosRoutes from './routes/produtos';
 import categoriasRoutes from './routes/categorias';
 import movimentacoesRoutes from './routes/movimentos';
 import lojasRoutes from './routes/lojas';
-import usuariosRoutes from './routes/Usuarios';
+import usuariosRoutes from './routes/usuarios';
 import rateLimit from 'express-rate-limit';
 import inteligenciaRoutes from './routes/inteligencia';
 import alertasRoutes from './routes/alertas';
