@@ -108,9 +108,3 @@ npm run dev
 ```
 
 The first admin account is created directly in the database.
-
----
-
-## 👤 Author
-
-Built by **Hélder Maneco** — [GitHub](https://github.com/Helder-Maneco) · [LinkedIn](https://www.linkedin.com/in/h%C3%A9lder-maneco/)
