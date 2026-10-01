@@ -8,7 +8,7 @@ export interface Usuario {
   nome: string;
   email: string;
   senha: string;
-  perfil: 'admin' | 'gestor' | 'operador' | 'cliente' | 'pendente'; // ← 'cliente' fica só por compatibilidade com registos antigos; novos registos usam 'pendente'
+  perfil: 'admin' | 'gestor' | 'operador' | 'pendente'; 
   ativo: boolean;
   criado_em: Date;
   atualizado_em: Date; 
@@ -95,14 +95,6 @@ export type Permissoes = {
     ver_preco_venda: true;
     editar_produtos: false;
   };
-  cliente: {
-    ver_produtos: true;
-    ver_quantidade_disponivel: true;
-    ver_preco_venda: true;
-    ver_custos: false;
-    editar_produtos: false;
-    registrar_movimentacao: false;
-  };
 };
 
 /*=========================
@@ -112,5 +104,5 @@ export type Permissoes = {
 export interface JWTPayload {
   usuario_id: number;
   email: string;
-  perfil: 'admin' | 'gestor' | 'operador' | 'cliente' | 'pendente';
+  perfil: 'admin' | 'gestor' | 'operador' | 'pendente';
 }
