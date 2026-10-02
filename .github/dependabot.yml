@@ -7,3 +7,11 @@ updates:
       interval: "daily"
     # Esta linha impede o Dependabot de abrir PRs automáticos de versão
     open-pull-requests-limit: 0
+
+  # Backend — onde estão as dependências de autenticação
+  # (jsonwebtoken, bcryptjs, express, pg). Aqui queremos os PRs
+  # automáticos de segurança, por isso não limitamos a 0.
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "daily"
