@@ -1,4 +1,4 @@
-import pool from './dataconnection';
+import pool from '../config/dataconnection';
 
 async function testarAlertas() {
     try {
