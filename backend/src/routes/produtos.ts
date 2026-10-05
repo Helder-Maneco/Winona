@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import pool from '../config/dataconnection';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth';
+import { filtroLoja, BloquearSemLoja } from '../middleware/tentant';
 
 const router = Router();
 
@@ -12,6 +13,8 @@ router.use(authenticate);
 
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const { categoria_id, fornecedor, ativo, search } = req.query;
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
 
     try {
         let query = `
@@ -27,6 +30,10 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         const params: unknown[] = [];
         let i = 1;
 
+        if (filtro.tipo === 'loja') {
+            query += ` AND p.armazem_id = $${i++}`;
+            params.push(filtro.armazem_id);
+        }
         if (categoria_id) {
             query += ` AND p.categoria_id = $${i++}`;
             params.push(categoria_id);
@@ -59,21 +66,37 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 // GET /api/v1/produtos/alertas
 //=====================
 
-router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/alertas', async (req: AuthRequest, res: Response): Promise<void> => {
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     try {
+        const paramsProdutos: unknown[] = [];
+        let queryProdutos = `
+            SELECT id, ume, nome, quantidade_atual,
+                   estoque_minimo, estoque_maximo, estoque_seguranca, lead_time_dias
+            FROM produtos
+            WHERE ativo = true
+        `;
+        if (filtro.tipo === 'loja') {
+            queryProdutos += ' AND armazem_id = $1';
+            paramsProdutos.push(filtro.armazem_id);
+        }
+
+        let queryVendas = `
+            SELECT m.produto_id, SUM(m.quantidade_movimentada) AS total_saida_90d
+            FROM movimentacoes m
+        `;
+        const paramsVendas: unknown[] = [];
+        if (filtro.tipo === 'loja') {
+            queryVendas += ' JOIN produtos p ON p.id = m.produto_id AND p.armazem_id = $1';
+            paramsVendas.push(filtro.armazem_id);
+        }
+        queryVendas += ` WHERE m.tipo = 'saida' AND m.data >= NOW() - INTERVAL '90 days' GROUP BY m.produto_id`;
+
         const [produtosRes, vendasRes] = await Promise.all([
-            pool.query(`
-                SELECT id, ume, nome, quantidade_atual,
-                       estoque_minimo, estoque_maximo, estoque_seguranca, lead_time_dias
-                FROM produtos
-                WHERE ativo = true
-            `),
-            pool.query(`
-                SELECT produto_id, SUM(quantidade_movimentada) AS total_saida_90d
-                FROM movimentacoes
-                WHERE tipo = 'saida' AND data >= NOW() - INTERVAL '90 days'
-                GROUP BY produto_id
-            `)
+            pool.query(queryProdutos, paramsProdutos),
+            pool.query(queryVendas, paramsVendas)
         ]);
 
         const vendasPorProduto: Record<number, number> = {};
@@ -125,6 +148,8 @@ router.get('/alertas', async (_req: AuthRequest, res: Response): Promise<void> =
 
 router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
 
     try {
         const resultado = await pool.query(
@@ -140,7 +165,16 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
             return;
         }
 
-        res.json(resultado.rows[0]);
+        const produto = resultado.rows[0];
+
+        // 404 em vez de 403 para não confirmar a um utilizador de fora que
+        // o id existe noutra loja (evita enumeração).
+        if (filtro.tipo === 'loja' && produto.armazem_id !== filtro.armazem_id) {
+            res.status(404).json({ error: 'Produto não encontrado' });
+            return;
+        }
+
+        res.json(produto);
 
     } catch (error) {
         console.error('Erro ao buscar produto:', error);
@@ -166,6 +200,23 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
         return;
     }
 
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
+    // Gestor/operador: o produto fica sempre na sua própria loja, ignora
+    // qualquer armazem_id que venha no corpo (não dá para "criar para
+    // outra loja"). Admin tem de escolher explicitamente a loja.
+    let armazemId: number;
+    if (filtro.tipo === 'loja') {
+        armazemId = filtro.armazem_id;
+    } else {
+        if (!req.body.armazem_id) {
+            res.status(400).json({ error: 'armazem_id é obrigatório' });
+            return;
+        }
+        armazemId = req.body.armazem_id;
+    }
+
     try {
         const existente = await pool.query(
             'SELECT id FROM produtos WHERE ume = $1',
@@ -179,15 +230,15 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
 
         const resultado = await pool.query(`
             INSERT INTO produtos (
-                ume, nome, categoria_id, fornecedor,
+                ume, nome, categoria_id, armazem_id, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo, estoque_maximo,
                 estoque_seguranca, estoque_ciclico,
                 lead_time_dias, possui_validade, dias_validade
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
             RETURNING *`,
             [
-                ume, nome, categoria_id ?? null, fornecedor,
+                ume, nome, categoria_id ?? null, armazemId, fornecedor,
                 preco_compra, preco_venda,
                 estoque_minimo ?? 0, estoque_maximo ?? 0,
                 estoque_seguranca ?? 0, estoque_ciclico ?? 0,
@@ -218,7 +269,22 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
         lead_time_dias, possui_validade, dias_validade, ativo
     } = req.body;
 
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     try {
+        if (filtro.tipo === 'loja') {
+            const actual = await pool.query('SELECT armazem_id FROM produtos WHERE id = $1', [id]);
+            if (actual.rows.length === 0) {
+                res.status(404).json({ error: 'Produto não encontrado' });
+                return;
+            }
+            if (actual.rows[0].armazem_id !== filtro.armazem_id) {
+                res.status(404).json({ error: 'Produto não encontrado' });
+                return;
+            }
+        }
+
         const resultado = await pool.query(`
             UPDATE produtos SET
                 nome              = COALESCE($1, nome),
@@ -261,6 +327,7 @@ router.put('/:id', authorize('admin', 'gestor'), async (req: AuthRequest, res: R
 
 //=====================
 // DELETE /api/v1/produtos/:id
+// Admin-only — vê e gere todas as lojas, não precisa de filtro.
 //=====================
 
 router.delete('/:id', authorize('admin'), async (req: AuthRequest, res: Response): Promise<void> => {
