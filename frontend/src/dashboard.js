@@ -57,6 +57,7 @@ async function init() {
     // admin-only no backend (daria 403 a um gestor).
     if (!ehAdmin) {
         document.querySelector('.dash-armazens')?.classList.add('hidden');
+        document.querySelector('.dash-grid')?.classList.add('sem-armazens');
         document.getElementById('mArmazens')?.closest('.metric-card')?.classList.add('hidden');
     }
 

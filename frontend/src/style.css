@@ -39,7 +39,10 @@
 
 .metrics-grid-5 {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* auto-fit em vez de repeat(5, ...) fixo: quando um cartão fica
+     escondido (ex: "Armazéns Activos" para quem não é admin), os
+     restantes reocupam o espaço em vez de deixar um buraco. */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
   margin-bottom: 28px;
 }
@@ -63,6 +66,15 @@
 .dash-armazens { grid-column: 1; }
 .dash-donut    { grid-column: 2; }
 .dash-linha    { grid-column: 3; }
+
+/* Gestor não vê "Estoque por Armazém" (dashboard.js esconde .dash-armazens
+   e adiciona esta classe) — os outros dois cartões passam a ocupar o
+   espaço todo em vez de deixar a 1ª coluna vazia. */
+.dash-grid.sem-armazens {
+  grid-template-columns: 1fr 1fr;
+}
+.dash-grid.sem-armazens .dash-donut { grid-column: 1; }
+.dash-grid.sem-armazens .dash-linha { grid-column: 2; }
 
 .chart-donut-wrap {
   padding: 16px;
