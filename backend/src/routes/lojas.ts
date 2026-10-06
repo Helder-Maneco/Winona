@@ -8,9 +8,12 @@ router.use(authenticate);
 
 //=====================
 // GET /api/v1/armazens
+// Admin-only — é a listagem de TODAS as lojas (nome, gestor, produtos de
+// cada uma). Um gestor não tem "Lojas" no menu e não deve conseguir obter
+// isto directamente da API.
 //=====================
 
-router.get('/', async (_req: Request, res: Response): Promise<void> => {
+router.get('/', authorize('admin'), async (_req: Request, res: Response): Promise<void> => {
     try {
         const resultado = await pool.query(`
             SELECT a.*, COUNT(p.id) AS total_produtos,
@@ -31,9 +34,10 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
 
 //=====================
 // GET /api/v1/armazens/:id
+// Admin-only, pelo mesmo motivo do GET /.
 //=====================
 
-router.get('/:id', async (req: Request, res: Response): Promise<void> => {
+router.get('/:id', authorize('admin'), async (req: Request, res: Response): Promise<void> => {
     const { id } = req.params;
     try {
         const armazem = await pool.query(

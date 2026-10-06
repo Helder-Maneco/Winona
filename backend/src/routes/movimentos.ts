@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import pool from '../config/dataconnection';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth';
+import { filtroLoja, BloquearSemLoja } from '../middleware/tentant';
 
 const router = Router();
 
@@ -13,6 +14,8 @@ router.use(authenticate);
 
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const { produto_id, tipo, data } = req.query;
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
 
     try {
         let query = `
@@ -28,6 +31,10 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
         const params: unknown[] = [];
         let i = 1;
 
+        if (filtro.tipo === 'loja') {
+            query += ` AND p.armazem_id = $${i++}`;
+            params.push(filtro.armazem_id);
+        }
         if (produto_id) {
             query += ` AND m.produto_id = $${i++}`;
             params.push(produto_id);
@@ -59,8 +66,18 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 
 router.get('/produto/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     const { id } = req.params;
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
 
     try {
+        if (filtro.tipo === 'loja') {
+            const produto = await pool.query('SELECT armazem_id FROM produtos WHERE id = $1', [id]);
+            if (produto.rows.length === 0 || produto.rows[0].armazem_id !== filtro.armazem_id) {
+                res.status(404).json({ error: 'Produto não encontrado' });
+                return;
+            }
+        }
+
         const resultado = await pool.query(`
             SELECT m.id, m.tipo, m.quantidade_movimentada,
                    m.custo_unitario, m.data, m.observacao,
@@ -103,6 +120,9 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
         return;
     }
 
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     const client = await pool.connect();
 
     try {
@@ -110,7 +130,7 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
 
         // Busca stock actual com lock para evitar race conditions
         const produtoRes = await client.query(
-            'SELECT id, nome, quantidade_atual, ativo FROM produtos WHERE id = $1 FOR UPDATE',
+            'SELECT id, nome, quantidade_atual, ativo, armazem_id FROM produtos WHERE id = $1 FOR UPDATE',
             [produto_id]
         );
 
@@ -121,6 +141,14 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
         }
 
         const produto = produtoRes.rows[0];
+
+        // Um gestor/operador não pode mexer no stock de um produto de
+        // outra loja — 404, não 403, para não confirmar que o id existe.
+        if (filtro.tipo === 'loja' && produto.armazem_id !== filtro.armazem_id) {
+            await client.query('ROLLBACK');
+            res.status(404).json({ error: 'Produto não encontrado' });
+            return;
+        }
 
         if (!produto.ativo) {
             await client.query('ROLLBACK');
@@ -186,20 +214,30 @@ router.post('/', authorize('admin', 'gestor', 'operador'), async (req: AuthReque
 
 router.get('/resumo', authorize('admin', 'gestor'), async (req: AuthRequest, res: Response): Promise<void> => {
     const { data_inicio, data_fim } = req.query;
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
 
     try {
-        const resultado = await pool.query(`
+        const params: unknown[] = [data_inicio ?? null, data_fim ?? null];
+        let query = `
             SELECT
-                tipo,
+                m.tipo,
                 COUNT(*)                        AS total_movimentacoes,
-                SUM(quantidade_movimentada)     AS total_quantidade,
-                SUM(quantidade_movimentada * COALESCE(custo_unitario, 0)) AS valor_total
-            FROM movimentacoes
-            WHERE ($1::timestamp IS NULL OR data >= $1)
-              AND ($2::timestamp IS NULL OR data <= $2)
-            GROUP BY tipo
-        `, [data_inicio ?? null, data_fim ?? null]);
+                SUM(m.quantidade_movimentada)     AS total_quantidade,
+                SUM(m.quantidade_movimentada * COALESCE(m.custo_unitario, 0)) AS valor_total
+            FROM movimentacoes m
+        `;
+        if (filtro.tipo === 'loja') {
+            query += ' JOIN produtos p ON p.id = m.produto_id AND p.armazem_id = $3';
+            params.push(filtro.armazem_id);
+        }
+        query += `
+            WHERE ($1::timestamp IS NULL OR m.data >= $1)
+              AND ($2::timestamp IS NULL OR m.data <= $2)
+            GROUP BY m.tipo
+        `;
 
+        const resultado = await pool.query(query, params);
         res.json(resultado.rows);
 
     } catch (error) {
@@ -213,9 +251,13 @@ router.get('/resumo', authorize('admin', 'gestor'), async (req: AuthRequest, res
 // Produtos com validade a expirar nos próximos 60 dias
 //=====================
 
-router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/alertas/validade', async (req: AuthRequest, res: Response): Promise<void> => {
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     try {
-        const resultado = await pool.query(`
+        const params: unknown[] = [];
+        let query = `
             SELECT DISTINCT ON (m.produto_id)
                 p.id, p.nome, p.ume, p.quantidade_atual,
                 m.data_validade,
@@ -232,9 +274,14 @@ router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promis
               AND m.data_validade <= CURRENT_DATE + INTERVAL '60 days'
               AND p.ativo = true
               AND p.quantidade_atual > 0
-            ORDER BY m.produto_id, m.data_validade ASC
-        `);
+        `;
+        if (filtro.tipo === 'loja') {
+            query += ` AND p.armazem_id = $1`;
+            params.push(filtro.armazem_id);
+        }
+        query += ' ORDER BY m.produto_id, m.data_validade ASC';
 
+        const resultado = await pool.query(query, params);
         res.json(resultado.rows);
 
     } catch (error) {
@@ -248,9 +295,13 @@ router.get('/alertas/validade', async (_req: AuthRequest, res: Response): Promis
 // Produtos sem movimentação há mais de 90 dias
 //=====================
 
-router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/alertas/sem-movimentacao', async (req: AuthRequest, res: Response): Promise<void> => {
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     try {
-        const resultado = await pool.query(`
+        const params: unknown[] = [];
+        let query = `
             SELECT
                 p.id, p.nome, p.ume, p.quantidade_atual,
                 p.preco_venda,
@@ -260,12 +311,19 @@ router.get('/alertas/sem-movimentacao', async (_req: AuthRequest, res: Response)
             LEFT JOIN movimentacoes m ON m.produto_id = p.id
             WHERE p.ativo = true
               AND p.quantidade_atual > 0
+        `;
+        if (filtro.tipo === 'loja') {
+            query += ` AND p.armazem_id = $1`;
+            params.push(filtro.armazem_id);
+        }
+        query += `
             GROUP BY p.id, p.nome, p.ume, p.quantidade_atual, p.preco_venda
             HAVING MAX(m.data) < NOW() - INTERVAL '90 days'
                 OR MAX(m.data) IS NULL
             ORDER BY dias_parado DESC NULLS FIRST
-        `);
+        `;
 
+        const resultado = await pool.query(query, params);
         res.json(resultado.rows);
 
     } catch (error) {
