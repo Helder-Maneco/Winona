@@ -2,7 +2,7 @@ import pool from '../config/dataconnection';
 
 async function testarConexao() {
   try {
-    console.log('\n🔄 Testando conexão com PostgreSQL...\n');
+    console.log('\nTestando conexão com PostgreSQL...\n');
     
     // Teste 1: Query simples
     const result = await pool.query('SELECT NOW() as agora, version() as versao');
@@ -18,9 +18,9 @@ async function testarConexao() {
       ORDER BY table_name
     `);
     
-    console.log('\n📋 Tabelas encontradas:');
+    console.log('\nTabelas encontradas:');
     if (tabelas.rows.length === 0) {
-      console.log('  ⚠️  Nenhuma tabela encontrada');
+      console.log('Nenhuma tabela encontrada');
     } else {
       tabelas.rows.forEach(row => {
         console.log(`  ├─ ${row.table_name}`);
@@ -28,11 +28,11 @@ async function testarConexao() {
     }
     
     await pool.end();
-    console.log('\n✓ Teste concluído!\n');
+    console.log('\nTeste concluído!\n');
     process.exit(0);
     
   } catch (error: any) {
-    console.error('\n✗ Erro na conexão:', error.message);
+    console.error('\nErro na conexão:', error.message);
     process.exit(1);
   }
 }

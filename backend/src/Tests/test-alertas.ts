@@ -1,7 +1,9 @@
 import pool from '../config/dataconnection';
 
-async function testarAlertas() {
-    try {
+async function testarAlertas()
+{
+    try 
+    {
         console.log('\n🔄 A testar alerta de VALIDADE (≤ 60 dias)...\n');
 
         const validade = await pool.query(`
