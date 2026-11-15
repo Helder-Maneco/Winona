@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import pool from '../config/dataconnection';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { filtroLoja, BloquearSemLoja } from '../middleware/tentant';
 
 const router = Router();
 router.use(authenticate);
@@ -22,7 +23,13 @@ const ACAO_RECOMENDADA: Record<string, string> = {
 // GET /api/v1/inteligencia/resumo
 //=====================
 
-router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/resumo', async (req: AuthRequest, res: Response): Promise<void> => {
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+    const paramsLoja = filtro.tipo === 'loja' ? [filtro.armazem_id] : [];
+    const clausulaProdutoLoja = filtro.tipo === 'loja' ? 'AND p.armazem_id = $1' : '';
+    const clausulaProdutoLojaSemAlias = filtro.tipo === 'loja' ? 'AND armazem_id = $1' : '';
+
     try {
         const [produtos, movimentacoes, alertas, ultimoInventario, ultimasVendas] = await Promise.all([
             pool.query(`
@@ -36,9 +43,9 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                     COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
                 FROM produtos p
                 LEFT JOIN categorias c ON c.id = p.categoria_id
-                WHERE p.ativo = true
+                WHERE p.ativo = true ${clausulaProdutoLoja}
                 ORDER BY valor_stock DESC
-            `),
+            `, paramsLoja),
 
             pool.query(`
                 SELECT
@@ -46,9 +53,10 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                     m.quantidade_movimentada, m.data,
                     DATE_TRUNC('day', m.data) AS dia
                 FROM movimentacoes m
+                ${filtro.tipo === 'loja' ? 'JOIN produtos p ON p.id = m.produto_id AND p.armazem_id = $1' : ''}
                 WHERE m.data >= NOW() - INTERVAL '90 days'
                 ORDER BY m.data ASC
-            `),
+            `, paramsLoja),
 
             pool.query(`
                 SELECT id, nome, ume, quantidade_atual,
@@ -61,8 +69,12 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
                 FROM produtos
                 WHERE ativo = true
                   AND (quantidade_atual < estoque_minimo OR quantidade_atual > estoque_maximo)
-            `),
+                  ${clausulaProdutoLojaSemAlias}
+            `, paramsLoja),
 
+            // Acurácia do último inventário finalizado — tabela inventarios não
+            // tem armazem_id no schema actual, por isso este indicador fica
+            // sempre global (não há o que filtrar). Ver nota na auditoria.
             pool.query(`
                 SELECT acuracia_percentual
                 FROM inventarios
@@ -74,11 +86,12 @@ router.get('/resumo', async (_req: AuthRequest, res: Response): Promise<void> =>
             // Última venda de cada produto, sem limite de 90 dias — usado para
             // as regras de "sem venda há X dias" (Revisar/Liquidar/Descontinuar).
             pool.query(`
-                SELECT produto_id, MAX(data) AS ultima_venda
-                FROM movimentacoes
-                WHERE tipo = 'saida'
-                GROUP BY produto_id
-            `)
+                SELECT m.produto_id, MAX(m.data) AS ultima_venda
+                FROM movimentacoes m
+                ${filtro.tipo === 'loja' ? 'JOIN produtos p ON p.id = m.produto_id AND p.armazem_id = $1' : ''}
+                WHERE m.tipo = 'saida'
+                GROUP BY m.produto_id
+            `, paramsLoja)
         ]);
 
         const prods = produtos.rows;

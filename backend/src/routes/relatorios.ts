@@ -1,6 +1,7 @@
 import { Response, Router } from 'express';
 import pool from '../config/dataconnection';
 import { authenticate, AuthRequest } from '../middleware/auth';
+import { filtroLoja, BloquearSemLoja } from '../middleware/tentant';
 
 const router = Router();
 router.use(authenticate);
@@ -10,7 +11,10 @@ router.use(authenticate);
 // Métricas do período actual (últimos 30 dias) vs período anterior (30 dias antes disso)
 //=====================
 
-router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => {
+router.get('/geral', async (req: AuthRequest, res: Response): Promise<void> => {
+    const filtro = filtroLoja(req);
+    if (BloquearSemLoja(filtro, res)) return;
+
     try {
         const agora = new Date();
 
@@ -21,6 +25,8 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
         const fimAnterior = new Date(inicioAtual);
         const inicioAnterior = new Date(inicioAtual);
         inicioAnterior.setDate(inicioAnterior.getDate() - 30);
+
+        const paramsLoja = filtro.tipo === 'loja' ? [filtro.armazem_id] : [];
 
         const [produtos, movsAtual, movsAnterior, alertas] = await Promise.all([
             pool.query(`
@@ -33,9 +39,9 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
                     COALESCE(p.quantidade_atual * p.preco_compra, 0) AS custo_stock
                 FROM produtos p
                 LEFT JOIN categorias c ON c.id = p.categoria_id
-                WHERE p.ativo = true
+                WHERE p.ativo = true ${filtro.tipo === 'loja' ? 'AND p.armazem_id = $1' : ''}
                 ORDER BY valor_stock DESC
-            `),
+            `, paramsLoja),
 
             // Vendas do período actual (últimos 30 dias) — inclui dados do produto
             // já aqui (categoria, preços) para não repetir joins nos blocos abaixo.
@@ -47,7 +53,10 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
                 JOIN produtos p ON p.id = m.produto_id
                 LEFT JOIN categorias c ON c.id = p.categoria_id
                 WHERE m.tipo = 'saida' AND m.data >= $1 AND m.data <= $2
-            `, [inicioAtual.toISOString(), fimAtual.toISOString()]),
+                ${filtro.tipo === 'loja' ? 'AND p.armazem_id = $3' : ''}
+            `, filtro.tipo === 'loja'
+                ? [inicioAtual.toISOString(), fimAtual.toISOString(), filtro.armazem_id]
+                : [inicioAtual.toISOString(), fimAtual.toISOString()]),
 
             // Vendas do período anterior (30 dias antes do actual), p/ comparação
             pool.query(`
@@ -55,7 +64,10 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
                 FROM movimentacoes m
                 JOIN produtos p ON p.id = m.produto_id
                 WHERE m.tipo = 'saida' AND m.data >= $1 AND m.data < $2
-            `, [inicioAnterior.toISOString(), fimAnterior.toISOString()]),
+                ${filtro.tipo === 'loja' ? 'AND p.armazem_id = $3' : ''}
+            `, filtro.tipo === 'loja'
+                ? [inicioAnterior.toISOString(), fimAnterior.toISOString(), filtro.armazem_id]
+                : [inicioAnterior.toISOString(), fimAnterior.toISOString()]),
 
             pool.query(`
                 SELECT id,
@@ -66,7 +78,8 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
                 FROM produtos
                 WHERE ativo = true
                   AND (quantidade_atual = 0 OR quantidade_atual < estoque_minimo)
-            `)
+                  ${filtro.tipo === 'loja' ? 'AND armazem_id = $1' : ''}
+            `, paramsLoja)
         ]);
 
         const prods = produtos.rows;
@@ -161,10 +174,11 @@ router.get('/geral', async (_req: AuthRequest, res: Response): Promise<void> => 
         inicioXYZ.setHours(0, 0, 0, 0);
 
         const movsXYZ = await pool.query(`
-            SELECT produto_id, quantidade_movimentada, data
-            FROM movimentacoes
-            WHERE tipo = 'saida' AND data >= $1
-        `, [inicioXYZ.toISOString()]);
+            SELECT m.produto_id, m.quantidade_movimentada, m.data
+            FROM movimentacoes m
+            ${filtro.tipo === 'loja' ? 'JOIN produtos p ON p.id = m.produto_id AND p.armazem_id = $2' : ''}
+            WHERE m.tipo = 'saida' AND m.data >= $1
+        `, filtro.tipo === 'loja' ? [inicioXYZ.toISOString(), filtro.armazem_id] : [inicioXYZ.toISOString()]);
 
         const seriesDiarias: Record<number, number[]> = {};
         prods.forEach(p => { seriesDiarias[p.id] = new Array(NUM_DIAS_XYZ).fill(0); });

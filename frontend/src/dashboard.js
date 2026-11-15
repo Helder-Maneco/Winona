@@ -49,20 +49,32 @@ function formatKz(valor) {
 
 // --- Carrega tudo ---
 async function init() {
+    const ehAdmin = utilizador.perfil === 'admin';
+
+    // "Estoque por Armazém" e a métrica de nº de lojas só fazem sentido
+    // para o admin (vê todas as lojas) — um gestor só tem a sua própria,
+    // já reflectida nas outras métricas, e GET /api/v1/armazens é
+    // admin-only no backend (daria 403 a um gestor).
+    if (!ehAdmin) {
+        document.querySelector('.dash-armazens')?.classList.add('hidden');
+        document.querySelector('.dash-grid')?.classList.add('sem-armazens');
+        document.getElementById('mArmazens')?.closest('.metric-card')?.classList.add('hidden');
+    }
+
     const [produtos, alertas, resumo, armazens, movimentacoes] = await Promise.all([
         apiFetch('/api/v1/produtos?ativo=true'),
         apiFetch('/api/v1/produtos/alertas'),
         apiFetch('/api/v1/movimentacoes/resumo'),
-        apiFetch('/api/v1/armazens'),
+        ehAdmin ? apiFetch('/api/v1/armazens') : Promise.resolve(null),
         apiFetch('/api/v1/movimentacoes?')
     ]);
 
-    if (produtos)      renderMetricas(produtos, alertas, resumo, armazens);
-    if (armazens)      renderArmazens(armazens);
-    if (alertas)       renderDonut(alertas);
-    if (movimentacoes) renderLinha(movimentacoes);
-    if (movimentacoes) renderUltimosMovimentos(movimentacoes);
-    if (alertas)       renderNotificacoes(alertas);
+    if (produtos)       renderMetricas(produtos, alertas, resumo, armazens);
+    if (ehAdmin && armazens) renderArmazens(armazens);
+    if (alertas)        renderDonut(alertas);
+    if (movimentacoes)  renderLinha(movimentacoes);
+    if (movimentacoes)  renderUltimosMovimentos(movimentacoes);
+    if (alertas)         renderNotificacoes(alertas);
 }
 
 // --- Métricas ---

@@ -1,100 +1,110 @@
-#  Winona | Industrial Inventory Intelligence
+# Winona | Multi-Store Inventory Intelligence
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Arch_Linux-E91E63?style=for-the-badge&logo=arch-linux&logoColor=white" />
-  <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" />
-  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
 </p>
 
-> **Status do Projeto:** 10 bilhões por cento operacional (Em desenvolvimento)  
-> **Missão:** Erradicar a ineficiência logística e o desperdício de capital através da ciência de dados aplicada.
+> **Status:** Under active development.
 
-Winona não é apenas um sistema de gestão de estoque; é uma **plataforma de inteligência preditiva**. Ela transforma dados brutos de inventário em decisões estratégicas em tempo real, garantindo que o fluxo de matéria e capital nunca seja interrompido por falhas humanas ou processos obsoletos.
-
----
-
-## 🏗️ Arquitetura de Camadas
-A plataforma opera sob uma estrutura de quatro camadas fundamentais, garantindo escalabilidade e robustez de nível industrial.
-
-### 📱 Camada de Utilizador (Omnichannel)
-Interface minimalista projetada para alta performance, adaptando-se às necessidades do operador:
-*   **💻 Desktop:** Central de comando para gestão administrativa e configurações profundas.
-*   **📟 Tablet:** Otimizado para agilidade operacional no chão de loja e auditorias rápidas.
-*   **📱 Mobile:** Dashboard compacto para visualização imediata de KPIs por supervisores.
+Winona is a web-based inventory and stock management system built for businesses that operate **several stores**. It tracks products, stock movements and reports per store, and adds an analytics layer that turns raw inventory data into actionable alerts: what is about to run out, what is tying up capital, and when to reorder.
 
 ---
 
-## 🧩 Módulos Core
-O ecossistema Winona é dividido em unidades funcionais de alta especialização:
+## 📸 Preview
 
-| Módulo | Funcionalidade | KPIs Alvo |
-| :--- | :--- | :--- |
-| **Dashboard Executivo** | Monitoramento de saúde financeira em tempo real. | Giro, Ruptura e Acurácia. |
-| **Gestão de Ativos** | Controle granular de SKUs, categorias e fornecedores. | Lead Time e Margem. |
-| **Logística de Fluxo** | Registro de entradas, saídas, perdas e transferências. | Diferença vs Pedido. |
+**Dashboard**
+![Dashboard](media/dasbord.png)
 
----
+**Products**
+![Products](media/Produto.png)
 
-## 🧠 Inteligência Winona (O Diferencial Científico)
-Enquanto sistemas comuns apenas armazenam, a Winona **processa e antecipa**. O motor de análise preditiva gera alertas críticos:
+**Stock Movements**
+![Stock movements](media/stock.png)
 
-*   ⚠️ **Previsão de Ruptura:** Detecta quando um item esgotará com base no histórico de consumo.
-*   ⚠️ **Capital Imobilizado:** Identifica itens estagnados que estão "sequestrando" o fluxo de caixa.
-*   ⚠️ **Reposição Otimizada:** Calcula o momento exato do pedido cruzando o estoque atual com o *lead time*.
+**Alerts**
+![Alerts](media/alertas.png)
 
----
-# **Preview do site**
+**Intelligence**
+![Intelligence](media/inte.png)
 
-> **Dasbord**
-![dasbord](media/dasbord.png)
+**Reports**
+![Reports](media/rela.png)
 
 ---
 
-> **Aba dos Produtos**
-![produto](media/Produto.png)
+## 🧩 Core Modules
+
+| Module | What it does |
+| :--- | :--- |
+| **Dashboard** | Real-time overview of stock health and key indicators. |
+| **Products** | SKUs, categories and suppliers, each product belonging to a single store. |
+| **Stock Movements** | Entries, exits, losses and transfers. |
+| **Alerts** | Critical stock warnings generated from consumption history. |
+| **Intelligence** | Demand trends, ABC classification and reorder analysis. |
+| **Reports** | Consolidated reports per store, or across all stores for admins. |
+| **Stores** | Admin area to create stores and assign their managers. |
 
 ---
 
-> **Aba das Movimentacoes**
-![stock](media/stock.png)
+## 🧠 Intelligence
+
+Winona doesn't just store data, it analyses it. The analytics module is rule-based and runs on each store's own history:
+
+* **Stockout forecast:** estimates when an item will run out based on its consumption history.
+* **Tied-up capital:** flags stagnant items that are holding cash without moving.
+* **Reorder analysis:** crosses current stock with supplier lead time to suggest when to order.
+* **Demand trend:** compares the second half of the last 30 days against the first half, per product.
+* **ABC classification:** distributes inventory value across classes A, B and C.
 
 ---
 
-> **Aba dos Alertas**
-![alertas](media/alertas.png)
+## 🏬 Multi-Store Architecture
+
+Every product belongs to exactly one store, and every request is scoped to the user's store automatically by a middleware layer, so the same pages serve every role without leaking data between stores.
+
+| Role | Access |
+| :--- | :--- |
+| **Admin** | Owner of the platform. Sees every store, creates and edits stores, assigns managers. |
+| **Manager** | Tied to a single store. Uses the same dashboard, products, movements, intelligence and reports pages, filtered to that store. |
+| **Operator** | Staff member added inside a store. |
+| **Pending** | Default role after sign-up. Waits on a holding screen until an admin assigns a store. |
+
+**Manager assignment flow:** a new user signs up with name, email and password and becomes *pending*. The admin then creates or edits a store and picks the manager from the list of pending users. Assigning the store and promoting the user to manager happen in a **single database transaction**. The same list is used to reassign a manager on an existing store; the previous manager goes back to *pending*.
 
 ---
 
-> **Aba da Inteligencia**
-![inteligencia](media/inte.png)
+## 🛠️ Tech Stack
+
+* **Backend:** Node.js, TypeScript, REST API (`/api/v1`)
+* **Database:** PostgreSQL, with SQL migrations
+* **Frontend:** Vite, JavaScript
+* **Auth:** token-based, with role checks on protected routes
 
 ---
 
-> **Aba de Relatorios**
-![relatorio](media/rela.png)
----
-> **Mais imagens em breve**
----
-## 🛠️ Stack Tecnológica (Fatos e Física)
+## 🚀 Getting Started
 
-*   **Core:** `Node.js` + `TypeScript`
-*   **Frontend:** `Vite` + `JavaScript`
-*   **Database:** `PostgreSQL`
-*   **Environment:** `Arch Linux`
+**Requirements:** Node.js and a running PostgreSQL instance.
 
----
-
-## 🚀 Como rodar o Laboratório
 ```bash
-# 1. Clone o repositório
-git clone [https://github.com/Helder-Maneco/Winona.git](https://github.com/Helder-Maneco/Winona.git)
+# 1. Clone the repository
+git clone https://github.com/Helder-Maneco/Winona.git
+cd Winona
 
-# 2. Entre no diretório do backend
-cd Winona/backend
-
-# 3. Instale as dependências
+# 2. Backend
+cd backend
 npm install
-
-# 4. Inicie o motor de desenvolvimento
+cp .env.example .env      # then fill in your database credentials and secrets
+# run the SQL migrations against your database (see the migrations folder)
 npm run dev
+
+# 3. Frontend (in a second terminal)
+cd ../frontend
+npm install
+npm run dev
+```
+
+The first admin account is created directly in the database.
