@@ -2,6 +2,7 @@
 // WINONA STOCK — PRODUTOS
 // ==============================
 
+import { headersLoja } from './loja-ativa.js';
 const API_URL = 'http://localhost:3000';
 
 // --- Auth guard ---
@@ -31,7 +32,7 @@ async function apiFetch(path, options = {}) {
     const res = await fetch(`${API_URL}${path}`, {
         ...options,
         headers: {
-            'Authorization': `Bearer ${token}`,
+            'Authorization': `Bearer ${token}`, ...headersLoja(),
             'Content-Type': 'application/json',
             ...options.headers
         }
@@ -349,4 +350,3 @@ async function init() {
 }
 
 init();
-
