@@ -211,13 +211,21 @@ router.post('/', authorize('admin', 'gestor'), async (req: AuthRequest, res: Res
         armazemId = filtro.armazem_id;
     } else {
         if (!req.body.armazem_id) {
-            res.status(400).json({ error: 'armazem_id é obrigatório' });
+            res.status(400).json({ error: 'Escolhe primeiro uma loja no menu lateral para criar produtos nela' });
             return;
         }
         armazemId = req.body.armazem_id;
     }
 
     try {
+        // O admin pode apontar para qualquer id (header ou corpo) — confirma
+        // que a loja existe, senão o INSERT rebentava com erro 500 de FK.
+        const loja = await pool.query('SELECT id FROM armazens WHERE id = $1 AND ativo = true', [armazemId]);
+        if (loja.rows.length === 0) {
+            res.status(400).json({ error: 'Loja não encontrada' });
+            return;
+        }
+
         const existente = await pool.query(
             'SELECT id FROM produtos WHERE ume = $1',
             [ume]

@@ -5,6 +5,7 @@
 import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
+import { headersLoja, getArmazemSelecionado } from './loja-ativa.js';
 const API_URL = 'http://localhost:3000';
 const token = localStorage.getItem('token');
 
@@ -12,7 +13,7 @@ if (!token) window.location.href = '/index.html';
 
 async function apiFetch(path) {
     const res = await fetch(`${API_URL}${path}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}`, ...headersLoja() }
     });
 
     if (res.status === 401) {
@@ -41,6 +42,17 @@ function formatVariacao(valor, unidade = '%') {
     return `<span style="color:${cor}">${seta} ${Math.abs(arredondado)}${unidade} vs período anterior</span>`;
 }
 async function init() {
+    // "Desempenho por Loja" compara lojas entre si — só faz sentido para o
+    // admin a ver todas as lojas. Gestor (e admin com uma loja aberta) não o vê.
+    const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
+    const verTodas = utilizador.perfil === 'admin' && !getArmazemSelecionado();
+    if (!verTodas) {
+        const cartaoLoja = document.getElementById('cardDesempenhoLoja');
+        cartaoLoja?.classList.add('hidden');
+        // sobram 2 cartões na grelha de 3 colunas: passa a 2 para não deixar buraco
+        cartaoLoja?.parentElement?.classList.add('duas-colunas');
+    }
+
     const data = await apiFetch('/api/v1/relatorios/geral');
     if (!data) return;
 

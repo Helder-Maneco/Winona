@@ -110,6 +110,7 @@ form.addEventListener('submit', async (e) => {
 
         // Guarda token e dados do utilizador
         localStorage.setItem('token', data.token);
+        localStorage.removeItem('armazemSelecionado'); // admin começa sempre a ver todas as lojas
         localStorage.setItem('utilizador', JSON.stringify(data.utilizador));
 
         // Redireciona conforme o perfil — pendente ainda não tem loja
