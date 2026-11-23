@@ -31,7 +31,9 @@ const app: Application = express();
 // para que respostas bloqueadas pelo limiter também incluam os headers CORS)
 app.use(cors({
     origin: config.cors.origin,
-    credentials: true
+    credentials: true,
+    // X-Armazem-Id: o admin usa-o para abrir a loja de um gestor
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Armazem-Id']
 }));
 app.use(globalLimiter);
 app.use(cookieParser());

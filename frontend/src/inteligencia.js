@@ -5,6 +5,7 @@
 import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
+import { headersLoja } from './loja-ativa.js';
 const API_URL = 'http://localhost:3000';
 const token = localStorage.getItem('token');
 
@@ -18,7 +19,7 @@ let paginaAtual = 1;
 
 async function apiFetch(path) {
     const res = await fetch(`${API_URL}${path}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}`, ...headersLoja() }
     });
 
     if (res.status === 401) {

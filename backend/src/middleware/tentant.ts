@@ -2,8 +2,9 @@ import { Response } from 'express';
 import { AuthRequest } from './auth';
 /*
 Resultado do filtro de loja (tenant) para o utilizador do pedido:
-  - 'todas'   → admin, vê tudo, sem WHERE armazem_id nenhum
-  - 'loja'    → gestor/operador normal, filtra por armazem_id
+  - 'todas'   → admin sem loja aberta, vê tudo, sem WHERE armazem_id nenhum
+  - 'loja'    → gestor/operador (armazem_id do token) ou admin com uma
+                 loja aberta (header X-Armazem-Id), filtra por armazem_id
   - 'nenhuma' → sem loja atribuída (não devia lá chegar, mas se chegar
                  por um pedido directo à API, NUNCA deve ver "tudo")
  
@@ -20,7 +21,19 @@ export type FiltroLoja =
 export function filtroLoja(req: AuthRequest): FiltroLoja 
 {
     if (!req.user) return { tipo: 'nenhuma' };
-    if (req.user.perfil === 'admin') return { tipo: 'todas' };
+
+    if (req.user.perfil === 'admin') {
+        // O admin "abre" a loja de um gestor escolhendo-a no menu lateral;
+        // o frontend envia o id no header X-Armazem-Id. Sem header (ou com
+        // um valor inválido) continua a ver todas as lojas.
+        // IMPORTANTE: este header só é lido para o admin. Para gestor/operador
+        // é ignorado — o armazem_id deles vem sempre do token, nunca do cliente.
+        const escolhida = Number(req.header('x-armazem-id'));
+        if (Number.isInteger(escolhida) && escolhida > 0) {
+            return { tipo: 'loja', armazem_id: escolhida };
+        }
+        return { tipo: 'todas' };
+    }
     if (req.user.armazem_id) return { tipo: 'loja', armazem_id: req.user.armazem_id };
     return { tipo: 'nenhuma' };
 }

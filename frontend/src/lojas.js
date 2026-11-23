@@ -3,6 +3,7 @@
 // ==============================
 
 import { API_URL } from './config.js';
+import { setArmazemSelecionado } from './loja-ativa.js';
 
 // --- Auth guard ---
 const token = localStorage.getItem('token');
@@ -67,10 +68,19 @@ function renderLojas() {
             <td>${loja.gestor_nome ? `${loja.gestor_nome} <span class="text-muted">(${loja.gestor_email})</span>` : '<span class="text-muted">sem gestor</span>'}</td>
             <td>${loja.total_produtos ?? 0}</td>
             <td>
+                <button class="btn-link" data-abrir="${loja.id}">Abrir</button>
                 <button class="btn-link" data-editar="${loja.id}">Editar</button>
             </td>
         </tr>
     `).join('');
+
+    // "Abrir" = entrar na loja: o admin passa a ver e alterar os dados dessa loja
+    tbody.querySelectorAll('[data-abrir]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setArmazemSelecionado(btn.dataset.abrir);
+            window.location.href = '/dashboard.html';
+        });
+    });
 
     tbody.querySelectorAll('[data-editar]').forEach(btn => {
         btn.addEventListener('click', () => abrirModalEdicao(Number(btn.dataset.editar)));

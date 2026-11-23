@@ -5,6 +5,7 @@
 import { Chart, registerables } from 'chart.js';
 Chart.register(...registerables);
 
+import { headersLoja, getArmazemSelecionado } from './loja-ativa.js';
 const API_URL = 'http://localhost:3000';
 
 // --- Auth guard ---
@@ -27,7 +28,7 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 // --- Helper fetch ---
 async function apiFetch(path) {
     const res = await fetch(`${API_URL}${path}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}`, ...headersLoja() }
     });
 
     if (res.status === 401) {
@@ -50,12 +51,15 @@ function formatKz(valor) {
 // --- Carrega tudo ---
 async function init() {
     const ehAdmin = utilizador.perfil === 'admin';
+    // Admin com uma loja aberta vê o dashboard dessa loja, como o gestor veria:
+    // sem a tabela "Estoque por Armazém" (só faz sentido a ver todas as lojas).
+    const verTodas = ehAdmin && !getArmazemSelecionado();
 
     // "Estoque por Armazém" e a métrica de nº de lojas só fazem sentido
     // para o admin (vê todas as lojas) — um gestor só tem a sua própria,
     // já reflectida nas outras métricas, e GET /api/v1/armazens é
     // admin-only no backend (daria 403 a um gestor).
-    if (!ehAdmin) {
+    if (!verTodas) {
         document.querySelector('.dash-armazens')?.classList.add('hidden');
         document.querySelector('.dash-grid')?.classList.add('sem-armazens');
         document.getElementById('mArmazens')?.closest('.metric-card')?.classList.add('hidden');
@@ -65,12 +69,12 @@ async function init() {
         apiFetch('/api/v1/produtos?ativo=true'),
         apiFetch('/api/v1/produtos/alertas'),
         apiFetch('/api/v1/movimentacoes/resumo'),
-        ehAdmin ? apiFetch('/api/v1/armazens') : Promise.resolve(null),
+        verTodas ? apiFetch('/api/v1/armazens') : Promise.resolve(null),
         apiFetch('/api/v1/movimentacoes?')
     ]);
 
     if (produtos)       renderMetricas(produtos, alertas, resumo, armazens);
-    if (ehAdmin && armazens) renderArmazens(armazens);
+    if (verTodas && armazens) renderArmazens(armazens);
     if (alertas)        renderDonut(alertas);
     if (movimentacoes)  renderLinha(movimentacoes);
     if (movimentacoes)  renderUltimosMovimentos(movimentacoes);

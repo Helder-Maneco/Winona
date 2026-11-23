@@ -1,6 +1,9 @@
 // ==============================
 // WINONA STOCK — SIDEBAR
 // ==============================
+import { API_URL } from './config.js';
+import { getArmazemSelecionado, setArmazemSelecionado, limparArmazemSelecionado } from './loja-ativa.js';
+
 const token = localStorage.getItem('token');
 const utilizador = JSON.parse(localStorage.getItem('utilizador') || '{}');
 if (!token) window.location.href = '/index.html';
@@ -38,7 +41,7 @@ const links = [
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>`
     }
 ];
-if (utilizador.perfil === 'admin') {
+if (utilizador.perfil === 'admin' && !getArmazemSelecionado()) {
     links.splice(1, 0, {
         href: 'lojas.html',
         label: 'Lojas',
@@ -55,6 +58,7 @@ sidebar.innerHTML = `
         </svg>
         <span>Winona Stock</span>
     </div>
+    ${utilizador.perfil === 'admin' ? '<div class="sidebar-loja" id="sidebarLoja"></div>' : ''}
     <nav class="sidebar-nav">
         ${links.map(l => `
             <a href="/${l.href}" class="nav-item ${paginaActual === l.href ? 'active' : ''}">
@@ -81,5 +85,53 @@ sidebar.innerHTML = `
 document.getElementById('logoutBtn').addEventListener('click', () => {
     localStorage.removeItem('token');
     localStorage.removeItem('utilizador');
+    limparArmazemSelecionado();
     window.location.href = '/index.html';
 });
+
+// --- Admin: escolher que loja "abrir" (ou ver todas) ---
+async function montarSeletorLoja() {
+    const caixa = document.getElementById('sidebarLoja');
+    if (!caixa) return;
+
+    try {
+        const res = await fetch(`${API_URL}/api/v1/armazens`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const lojas = await res.json();
+
+        const aberta = getArmazemSelecionado();
+        if (aberta && !lojas.some(l => l.id === aberta)) {
+            // a loja que estava aberta já não existe
+            limparArmazemSelecionado();
+            window.location.reload();
+            return;
+        }
+
+        const label = document.createElement('label');
+        label.htmlFor = 'lojaSelect';
+        label.textContent = 'A ver';
+
+        const select = document.createElement('select');
+        select.id = 'lojaSelect';
+        select.add(new Option('Todas as lojas', ''));
+        // Option usa textContent: o nome da loja nunca é interpretado como HTML
+        lojas.forEach(l => select.add(new Option(l.nome, String(l.id))));
+        select.value = aberta ? String(aberta) : '';
+
+        caixa.classList.toggle('loja-aberta', Boolean(aberta));
+
+        select.addEventListener('change', () => {
+            if (select.value) setArmazemSelecionado(select.value);
+            else limparArmazemSelecionado();
+            window.location.reload();
+        });
+
+        caixa.append(label, select);
+    } catch (erro) {
+        console.error('Erro ao carregar lojas para o selector:', erro);
+    }
+}
+
+montarSeletorLoja();
