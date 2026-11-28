@@ -1,0 +1,72 @@
+/* ==============================
+   TELA DE CARREGAMENTO (transições)
+   Colar no FIM do style.css.
+   Usa os pseudo-elementos do <html>, por isso não precisa de nenhum
+   elemento novo nos HTMLs. A classe .a-carregar vem do transicao.js.
+============================== */
+
+/* Fundo + logo */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%232563EB'/%3E%3Cpath d='M10 28L20 12L30 28H10Z' fill='white' fill-opacity='.9'/%3E%3Crect x='15' y='22' width='10' height='6' fill='%232563EB'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center calc(50% - 28px);
+  background-size: 48px 48px;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* ao esconder: fade-out e só depois visibility:hidden */
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+
+/* Spinner */
+html::after {
+  content: '';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 10000;
+  width: 26px;
+  height: 26px;
+  margin: 16px 0 0 -13px;
+  border: 3px solid var(--gray-200);
+  border-top-color: var(--blue-600);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: winona-spin .7s linear infinite;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+
+/* Visível: sem atraso no visibility, e bloqueia cliques durante a transição */
+html.a-carregar::before,
+html.a-carregar::after {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: all;
+  transition: opacity .25s ease, visibility 0s;
+}
+
+@keyframes winona-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::before,
+  html::after,
+  html.a-carregar::before,
+  html.a-carregar::after {
+    transition: none;
+  }
+  html::after {
+    animation-duration: 2s; /* gira devagar em vez de parar */
+  }
+}

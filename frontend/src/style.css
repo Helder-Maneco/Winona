@@ -1449,3 +1449,137 @@ body.app-page {
   background: var(--gray-100);
   color: var(--gray-500);
 }
+/* Tela do  Gestor aguardando */
+      .aguardando-container {
+        max-width: 420px;
+        text-align: center;
+      }
+      .aguardando-icone {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: #FEF3C7;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 24px;
+      }
+      .aguardando-container h2 {
+        margin-bottom: 8px;
+      }
+      .aguardando-container p {
+        color: #6B7280;
+        margin-bottom: 32px;
+        line-height: 1.5;
+      }
+      .aguardando-acoes {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+
+      /* Card horizontal de tendência de demanda — cada linha é
+         produto (esquerda) + percentagem (direita), sem gráfico */
+      .demanda-lista {
+        display: flex;
+        flex-direction: column;
+      }
+      .demanda-linha {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 20px;
+        border-bottom: 1px solid var(--gray-100);
+      }
+      .demanda-linha:last-child {
+        border-bottom: none;
+      }
+      .demanda-nome {
+        font-size: 13px;
+        color: var(--gray-700, #374151);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .demanda-pct {
+        flex-shrink: 0;
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .demanda-subida { color: #16A34A; }
+      .demanda-descida { color: #DC2626; }
+
+/* ==============================
+   TELA DE CARREGAMENTO (transições)
+   Usa os pseudo-elementos do <html>, por isso não precisa de nenhum
+   elemento novo nos HTMLs.
+============================== */
+
+/* Fundo + logo */
+html::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%232563EB'/%3E%3Cpath d='M10 28L20 12L30 28H10Z' fill='white' fill-opacity='.9'/%3E%3Crect x='15' y='22' width='10' height='6' fill='%232563EB'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center calc(50% - 28px);
+  background-size: 48px 48px;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  /* ao esconder: fade-out e só depois visibility:hidden */
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+
+/* Spinner */
+html::after {
+  content: '';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 10000;
+  width: 26px;
+  height: 26px;
+  margin: 16px 0 0 -13px;
+  border: 3px solid var(--gray-200);
+  border-top-color: var(--blue-600);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: winona-spin .7s linear infinite;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+
+/* Visível: sem atraso no visibility, e bloqueia cliques durante a transição */
+html.a-carregar::before,
+html.a-carregar::after {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: all;
+  transition: opacity .25s ease, visibility 0s;
+}
+
+@keyframes winona-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::before,
+  html::after,
+  html.a-carregar::before,
+  html.a-carregar::after {
+    transition: none;
+  }
+  html::after {
+    animation-duration: 2s; /* gira devagar em vez de parar */
+  }
+}
