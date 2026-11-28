@@ -47,18 +47,24 @@ function validar() {
     emailError.textContent = '';
     senhaError.textContent = '';
 
-    if (!emailInput.value.trim()) {
+    if (!emailInput.value.trim()) 
+    {
         emailError.textContent = 'Email obrigatório';
         valido = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value)) {
+    } 
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value)) 
+    {
         emailError.textContent = 'Email inválido';
         valido = false;
     }
 
-    if (!senhaInput.value) {
+    if (!senhaInput.value) 
+    {
         senhaError.textContent = 'Senha obrigatória';
         valido = false;
-    } else if (senhaInput.value.length < 6) {
+    } 
+  else if (senhaInput.value.length < 6) 
+    {
         senhaError.textContent = 'Mínimo 6 caracteres';
         valido = false;
     }
@@ -67,18 +73,21 @@ function validar() {
 }
 
 // --- Estado do botão ---
-function setLoading(loading) {
+function setLoading(loading) 
+{
     submitBtn.disabled = loading;
     btnText.classList.toggle('hidden', loading);
     btnLoader.classList.toggle('hidden', !loading);
 }
 
-function mostrarErro(msg) {
+function mostrarErro(msg) 
+{
     formError.textContent = msg;
     formError.classList.remove('hidden');
 }
 
-function ocultarErro() {
+function ocultarErro() 
+{
     formError.classList.add('hidden');
 }
 
@@ -91,11 +100,14 @@ form.addEventListener('submit', async (e) => {
 
     setLoading(true);
 
-    try {
-        const res = await fetch(`${API_URL}/api/v1/auth/login`, {
+    try 
+  {
+        const res = await fetch(`${API_URL}/api/v1/auth/login`, 
+	  {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+            body: JSON.stringify
+	    ({
                 email: emailInput.value.trim(),
                 senha: senhaInput.value
             })
@@ -103,7 +115,8 @@ form.addEventListener('submit', async (e) => {
 
         const data = await res.json();
 
-        if (!res.ok) {
+        if (!res.ok) 
+	{
             mostrarErro(data.error || 'Erro ao entrar. Tente novamente.');
             return;
         }
@@ -114,13 +127,20 @@ form.addEventListener('submit', async (e) => {
         localStorage.setItem('utilizador', JSON.stringify(data.utilizador));
 
         // Redireciona conforme o perfil — pendente ainda não tem loja
-        window.location.href = data.utilizador.perfil === 'pendente'
-            ? '/aguardando.html'
-            : '/dashboard.html';
+      // Redireciona conforme o perfil — pendente ainda não tem loja
+	  Transicao.ir(
+          data.utilizador.perfil === 'pendente'
+	  ? '/aguardando.html'
+	  : '/dashboard.html'
+	  );
 
-    } catch {
+    } 
+  catch 
+    {
         mostrarErro('Sem ligação ao servidor. Verifique a sua conexão.');
-    } finally {
+    } 
+  finally 
+    {
         setLoading(false);
     }
 });

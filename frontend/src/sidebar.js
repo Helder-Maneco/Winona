@@ -122,12 +122,11 @@ async function montarSeletorLoja() {
 
         caixa.classList.toggle('loja-aberta', Boolean(aberta));
 
-        select.addEventListener('change', () => {
-            if (select.value) setArmazemSelecionado(select.value);
-            else limparArmazemSelecionado();
-            window.location.reload();
-        });
-
+	select.addEventListener('change', () => {
+	  if (select.value) setArmazemSelecionado(select.value);
+	  else limparArmazemSelecionado();
+	  Transicao.recarregar();
+	  });
         caixa.append(label, select);
     } catch (erro) {
         console.error('Erro ao carregar lojas para o selector:', erro);

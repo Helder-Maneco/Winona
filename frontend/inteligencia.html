@@ -6,40 +6,7 @@
     <title>Winona Stock — Inteligência de Estoque</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="/src/style.css">
-    <style>
-      /* Card horizontal de tendência de demanda — cada linha é
-         produto (esquerda) + percentagem (direita), sem gráfico */
-      .demanda-lista {
-        display: flex;
-        flex-direction: column;
-      }
-      .demanda-linha {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 10px 20px;
-        border-bottom: 1px solid var(--gray-100);
-      }
-      .demanda-linha:last-child {
-        border-bottom: none;
-      }
-      .demanda-nome {
-        font-size: 13px;
-        color: var(--gray-700, #374151);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .demanda-pct {
-        flex-shrink: 0;
-        font-size: 13px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-      }
-      .demanda-subida { color: #16A34A; }
-      .demanda-descida { color: #DC2626; }
-    </style>
+    <script src="/transicao.js"></script>
   </head>
   <body class="app-page">
 
